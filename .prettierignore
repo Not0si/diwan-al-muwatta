@@ -4,3 +4,6 @@ build
 coverage
 .env
 .astro
+
+# Design-reference exports, not source files.
+public/logo proposal/

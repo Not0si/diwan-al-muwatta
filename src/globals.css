@@ -1,3 +1,283 @@
 @import "tailwindcss";
 
 @source "./pages";
+
+/* ============================================================
+   Design tokens — refined manuscript
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  --bg: #f5f0e5;
+  --bg-deep: #ece4d2;
+  --surface: #fffdf8;
+  --surface-soft: #faf6ec;
+
+  --ink: #1e241f;
+  --ink-soft: #5c6358;
+  --ink-faint: #777466;
+
+  --green: #1b4332;
+  --green-deep: #102a21;
+  --green-soft: #2f5a45;
+  --green-tint: rgba(27, 67, 50, 0.06);
+
+  --gold: #c19a4b;
+  --gold-soft: #e2c98f;
+  --gold-ink: #826226;
+  --gold-tint: rgba(193, 154, 75, 0.11);
+
+  --line: #e2d8c3;
+  --line-soft: #ede6d6;
+
+  --shadow-sm: 0 1px 2px rgba(30, 36, 31, 0.05);
+  --shadow-md: 0 18px 40px -26px rgba(30, 36, 31, 0.35);
+  --shadow-lg: 0 30px 70px -34px rgba(16, 42, 33, 0.45);
+
+  --radius: 18px;
+  --radius-sm: 11px;
+
+  --font-body:
+    "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system,
+    sans-serif;
+  --font-display: "Amiri", "Scheherazade New", "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --container: 1120px;
+  --header-h: 4.75rem;
+
+  /* Eight-point star lattice, used as a quiet manuscript texture. */
+  --pattern-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cpath d='M70 16 83 57 124 70 83 83 70 124 57 83 16 70 57 57Z' fill='none' stroke='%23c19a4b' stroke-opacity='.16'/%3E%3C/svg%3E");
+  --pattern-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cpath d='M70 16 83 57 124 70 83 83 70 124 57 83 16 70 57 57Z' fill='none' stroke='%231b4332' stroke-opacity='.045'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 640px) {
+  :root {
+    --header-h: 4rem;
+    --container: 100%;
+  }
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.8;
+  color: var(--ink);
+  background-color: var(--bg);
+  background-image: var(--pattern-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--gold-soft);
+  color: var(--green-deep);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-ink);
+  outline-offset: 3px;
+}
+
+/* ============================================================
+   Layout helpers
+   ============================================================ */
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: clamp(1.15rem, 4vw, 2rem);
+}
+
+.section {
+  padding-block: clamp(3.25rem, 6.5vw, 5rem);
+}
+
+/* ============================================================
+   Shared type & controls
+   ============================================================ */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--gold-ink);
+}
+
+.kicker::before {
+  content: "";
+  width: 1.75rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+.kicker--light {
+  color: var(--gold-soft);
+}
+
+.kicker--light::before {
+  background: linear-gradient(90deg, transparent, var(--gold-soft));
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.92rem 1.45rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.btn svg {
+  flex-shrink: 0;
+}
+
+.btn--primary {
+  background: var(--green);
+  color: #fbf7ec;
+  box-shadow: 0 12px 26px -16px rgba(16, 42, 33, 0.65);
+}
+
+.btn--primary:hover {
+  background: var(--green-deep);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 30px -16px rgba(16, 42, 33, 0.7);
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--green);
+}
+
+.btn--ghost:hover {
+  border-color: var(--gold);
+  background: var(--gold-tint);
+}
+
+.btn--gold {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--green-deep);
+}
+
+.btn--gold:hover {
+  background: #f0dfb7;
+  transform: translateY(-1px);
+}
+
+.btn--light {
+  background: transparent;
+  border-color: rgba(251, 247, 236, 0.3);
+  color: #fbf7ec;
+}
+
+.btn--light:hover {
+  border-color: var(--gold-soft);
+  background: rgba(251, 247, 236, 0.07);
+}
+
+/* ============================================================
+   Motion
+   ============================================================ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .reveal-delay-1 {
+    animation-delay: 0.1s;
+  }
+
+  .reveal-delay-2 {
+    animation-delay: 0.2s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

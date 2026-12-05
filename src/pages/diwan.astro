@@ -1,21 +1,19 @@
 ---
 import BaseLayout from "../components/base-layout.astro"
+import PlayIcon from "../components/PlayIcon.astro"
 import { getDiwanBooks } from "../generators/diwan-books"
 import { getKursiData } from "../generators/kursi"
 import { getTimeline } from "../generators/timeline"
 import { addQueryParams } from "../utils/globals"
+import { formatNumber } from "../utils/format"
 
 const timeline = await getTimeline()
 const books = await getDiwanBooks(timeline)
 const { kursiObject } = await getKursiData()
 
 const totalBooks = books.length
-const totalChapters = books.reduce((sum, b) => sum + b.chapters.length, 0)
-const totalHadiths = books.reduce((sum, b) => sum + b.hadith_count, 0)
-
-// Western numerals, no grouping, Latin digits
-const num = (n: number | null | undefined) =>
-  n == null ? "" : n.toLocaleString("en-US", { useGrouping: false })
+const totalChapters = books.reduce((sum, book) => sum + book.chapters.length, 0)
+const totalHadiths = books.reduce((sum, book) => sum + book.hadith_count, 0)
 
 // Precompute URLs on the server
 const booksWithUrls = books.map((book) => {
@@ -47,205 +45,213 @@ const booksWithUrls = books.map((book) => {
   description='فهرس الكتب والأبواب في سلسلة دروس كرسي الإمام مالك'
 >
   <style>
-    /* ---------- Page wrapper ---------- */
-    /* Extra top offset so deep-linked books land below the sticky toolbar */
     :global(html) {
-      scroll-padding-top: 9rem;
+      scroll-padding-top: 10rem;
     }
 
     .page {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 3rem 1.5rem 6rem;
+      width: 100%;
+      max-width: 1000px;
+      margin-inline: auto;
+      padding: clamp(2.25rem, 5vw, 3.75rem) clamp(1.1rem, 4vw, 2rem) 6rem;
     }
 
-    /* ---------- Page header ---------- */
-    .page-header {
-      text-align: center;
-      padding-bottom: 2.5rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 2rem;
+    /* ---------- Page hero ---------- */
+    .page-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) auto;
+      align-items: end;
+      gap: 2.5rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 2.25rem;
+      border-bottom: 1px solid var(--line);
     }
 
-    .page-header .kicker {
-      display: inline-block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      background: var(--accent-tint);
-      padding: 0.35rem 0.9rem;
-      border-radius: 999px;
-      margin-bottom: 1rem;
-    }
-
-    .page-header h1 {
-      font-family: "Amiri", serif;
-      font-size: clamp(1.9rem, 4vw, 2.75rem);
-      font-weight: 700;
-      margin: 0 0 0.75rem;
-      color: var(--ink);
+    .page-hero h1 {
+      margin-top: 0.55rem;
+      font-size: clamp(2.2rem, 4.5vw, 3rem);
       letter-spacing: -0.01em;
     }
 
-    .page-header p {
+    .page-hero p {
+      max-width: 35rem;
+      margin-top: 0.6rem;
+      font-size: 0.94rem;
       color: var(--ink-soft);
-      margin: 0 auto;
-      max-width: 34rem;
-      font-size: 1rem;
     }
 
-    /* ---------- Stats ---------- */
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1rem;
-      margin-bottom: 2rem;
-    }
-
-    .stat {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
+    .ledger {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--line);
       border-radius: 14px;
-      padding: 1.25rem 1rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ledger-item {
+      min-width: 5.2rem;
+      padding: 0.8rem 1rem;
       text-align: center;
-      box-shadow: var(--shadow);
     }
 
-    .stat .value {
-      font-family: "Amiri", serif;
-      font-size: 2rem;
-      font-weight: 700;
-      color: var(--accent);
-      line-height: 1;
+    .ledger-item + .ledger-item {
+      border-inline-start: 1px solid var(--line);
+    }
+
+    .ledger-value {
       display: block;
-      margin-bottom: 0.4rem;
-      direction: ltr;
-      unicode-bidi: isolate;
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--green);
     }
 
-    .stat .label {
-      font-size: 0.85rem;
-      color: var(--ink-soft);
-      font-weight: 600;
+    .ledger-label {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 0.66rem;
+      color: var(--ink-faint);
     }
 
     /* ---------- Toolbar ---------- */
-    /* Sits below the site header (which is ~4.5rem tall) */
     .toolbar {
       position: sticky;
-      top: 4.5rem;
+      top: var(--header-h);
       z-index: 20;
-      background: rgba(250, 247, 242, 0.88);
-      backdrop-filter: saturate(180%) blur(12px);
-      -webkit-backdrop-filter: saturate(180%) blur(12px);
-      padding: 0.75rem 0;
-      margin: 0 -0.5rem 1.5rem;
+      margin-bottom: 1rem;
+      padding-block: 0.5rem;
+      background: rgba(245, 240, 229, 0.94);
       border-bottom: 1px solid transparent;
+      backdrop-filter: saturate(160%) blur(10px);
+      -webkit-backdrop-filter: saturate(160%) blur(10px);
       transition: border-color 0.2s ease;
     }
 
     .toolbar.is-stuck {
-      border-bottom-color: var(--border);
+      border-bottom-color: var(--line);
     }
 
     .toolbar-inner {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.55rem;
+      padding: 0.45rem;
+      background: rgba(255, 253, 248, 0.93);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+    }
+
+    .toolbar.is-stuck .toolbar-inner {
+      border-color: var(--gold-soft);
+      box-shadow: var(--shadow-md);
     }
 
     .search {
-      flex: 1;
       position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
     }
 
     .search svg {
       position: absolute;
-      top: 50%;
-      inset-inline-end: 0.9rem;
-      transform: translateY(-50%);
+      inset-inline-start: 0.9rem;
       color: var(--ink-faint);
       pointer-events: none;
     }
 
     .search input {
       width: 100%;
-      font: inherit;
-      font-size: 0.95rem;
-      padding: 0.7rem 2.5rem 0.7rem 1rem;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--bg-card);
+      padding-block: 0.72rem;
+      padding-inline: 2.5rem 1rem;
+      background: var(--surface-soft);
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
       color: var(--ink);
       outline: none;
       transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease;
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+    }
+
+    .search input::placeholder {
+      color: var(--ink-faint);
     }
 
     .search input:focus {
-      border-color: var(--accent-soft);
-      box-shadow: 0 0 0 3px var(--accent-tint);
+      background: var(--surface);
+      border-color: var(--gold-soft);
+      box-shadow: 0 0 0 3px var(--gold-tint);
     }
 
     .toolbar-actions {
       display: flex;
-      gap: 0.5rem;
+      gap: 0.4rem;
       flex-shrink: 0;
     }
 
-    .btn {
-      font: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--ink-soft);
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0.6rem 0.9rem;
-      cursor: pointer;
+    .tool-btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.64rem 0.8rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      cursor: pointer;
+      white-space: nowrap;
       transition:
-        background 0.15s ease,
-        border-color 0.15s ease,
-        color 0.15s ease;
+        background 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease;
     }
 
-    .btn:hover {
-      border-color: var(--accent-soft);
-      color: var(--accent);
+    .tool-btn:hover {
+      background: var(--gold-tint);
+      border-color: var(--gold);
+      color: var(--green);
     }
 
-    .btn:focus-visible {
-      outline: 2px solid var(--accent-soft);
+    .tool-btn:focus-visible {
+      outline: 2px solid var(--gold-ink);
       outline-offset: 2px;
     }
 
-    /* ---------- Book cards ---------- */
+    /* ---------- Books ---------- */
     .books {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
     }
 
     .book {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
       overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+      scroll-margin-top: 10rem;
       transition:
         border-color 0.2s ease,
         box-shadow 0.2s ease;
-      scroll-margin-top: 9rem;
     }
 
     .book[open] {
-      border-color: var(--accent-soft);
-      box-shadow: var(--shadow-lg);
+      border-color: rgba(193, 154, 75, 0.55);
+      box-shadow: var(--shadow-md);
     }
 
     .book.is-hidden,
@@ -254,49 +260,59 @@ const booksWithUrls = books.map((book) => {
     }
 
     .book summary {
-      list-style: none;
-      cursor: pointer;
-      padding: 1.25rem 1.5rem;
       display: flex;
       align-items: center;
-      gap: 1.25rem;
+      gap: 1rem;
+      padding: 1.15rem 1.4rem;
+      list-style: none;
+      cursor: pointer;
       user-select: none;
+      transition: background 0.16s ease;
     }
 
     .book summary::-webkit-details-marker {
       display: none;
     }
 
-    .book summary:focus-visible {
-      outline: 2px solid var(--accent-soft);
-      outline-offset: -4px;
-      border-radius: var(--radius);
+    .book summary:hover {
+      background: rgba(193, 154, 75, 0.05);
     }
 
-    .book summary:hover .book-num {
-      background: var(--accent);
-      color: #fff;
-      transform: scale(1.05);
+    .book summary:focus-visible {
+      outline: 2px solid var(--gold-ink);
+      outline-offset: -4px;
+      border-radius: 16px;
+    }
+
+    .book[open] summary {
+      border-bottom: 1px solid var(--line);
     }
 
     .book-num {
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
-      width: 2.75rem;
-      height: 2.75rem;
+      width: 2.6rem;
+      height: 2.6rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
       border-radius: 50%;
-      background: var(--accent-tint);
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1.02rem;
       font-weight: 700;
-      font-size: 1rem;
+      color: var(--green);
       direction: ltr;
-      unicode-bidi: isolate;
       transition:
         background 0.2s ease,
-        color 0.2s ease,
-        transform 0.2s ease;
+        border-color 0.2s ease,
+        color 0.2s ease;
+    }
+
+    .book summary:hover .book-num,
+    .book[open] .book-num {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--gold-soft);
     }
 
     .book-info {
@@ -305,94 +321,86 @@ const booksWithUrls = books.map((book) => {
     }
 
     .book-title {
-      font-family: "Amiri", serif;
       font-size: 1.35rem;
-      font-weight: 700;
-      margin: 0 0 0.35rem;
-      color: var(--ink);
-      line-height: 1.3;
+      line-height: 1.35;
     }
 
     .book-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem 1rem;
-      font-size: 0.82rem;
-      color: var(--ink-soft);
+      gap: 0.3rem 0.8rem;
+      margin-top: 0.25rem;
+      font-size: 0.76rem;
+      color: var(--ink-faint);
     }
 
     .book-meta span {
       display: inline-flex;
       align-items: center;
-      gap: 0.3rem;
+      gap: 0.25rem;
     }
 
-    .book-meta .num {
+    .book-meta .num,
+    .chapter-meta .num {
       direction: ltr;
       unicode-bidi: isolate;
     }
 
-    .book-meta .dot {
-      width: 4px;
-      height: 4px;
+    .book-meta .dot,
+    .chapter-meta .dot {
+      width: 3px;
+      height: 3px;
       border-radius: 50%;
-      background: var(--accent-soft);
-      display: inline-block;
+      background: var(--gold);
+      opacity: 0.8;
     }
 
-    .book-summary-actions {
+    .book-actions {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.5rem;
       flex-shrink: 0;
+      margin-inline-start: auto;
     }
 
-    /* ---------- YouTube icon button ---------- */
-    .yt-btn {
+    .icon-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 2.25rem;
-      height: 2.25rem;
-      border-radius: 50%;
-      background: rgba(255, 0, 0, 0.08);
-      color: #ff0000;
-      transition:
-        background 0.15s ease,
-        color 0.15s ease,
-        transform 0.15s ease;
+      width: 2.15rem;
+      height: 2.15rem;
       flex-shrink: 0;
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      color: var(--ink-soft);
+      transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        transform 0.18s ease;
     }
 
-    .yt-btn:hover {
-      background: #ff0000;
-      color: #fff;
-      transform: scale(1.08);
+    .icon-btn:hover {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--gold-soft);
+      transform: translateY(-1px);
     }
 
-    .yt-btn:focus-visible {
-      outline: 2px solid #ff0000;
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--gold-ink);
       outline-offset: 2px;
     }
 
-    .yt-btn svg {
-      width: 16px;
-      height: 16px;
-    }
-
-    .yt-btn--lg {
-      width: 2.5rem;
-      height: 2.5rem;
-    }
-
-    .yt-btn--lg svg {
-      width: 18px;
-      height: 18px;
+    .icon-btn svg {
+      width: 15px;
+      height: 15px;
     }
 
     .chevron {
       flex-shrink: 0;
-      color: var(--ink-soft);
+      color: var(--ink-faint);
       transition:
         transform 0.25s ease,
         color 0.2s ease;
@@ -400,16 +408,15 @@ const booksWithUrls = books.map((book) => {
 
     .book[open] .chevron {
       transform: rotate(180deg);
-      color: var(--accent);
+      color: var(--gold-ink);
     }
 
     /* ---------- Chapters ---------- */
     .chapters {
-      list-style: none;
       margin: 0;
-      padding: 0 1.5rem 1.25rem;
-      border-top: 1px solid var(--border);
-      animation: slide-down 0.2s ease;
+      padding: 0.35rem 1.4rem 0.9rem;
+      list-style: none;
+      animation: slide-down 0.22s ease;
     }
 
     @keyframes slide-down {
@@ -424,79 +431,89 @@ const booksWithUrls = books.map((book) => {
     }
 
     .chapter {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.75rem;
-      padding: 0.85rem 0.5rem;
-      border-bottom: 1px dashed var(--border);
-      transition: background 0.15s ease;
+      display: grid;
+      grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 0.85rem;
+      padding: 0.78rem 0.45rem;
+      border-bottom: 1px dashed var(--line);
       border-radius: 8px;
+      transition: background 0.16s ease;
     }
 
     .chapter:last-child {
-      border-bottom: none;
+      border-bottom: 0;
     }
 
     .chapter:hover {
-      background: var(--accent-tint);
+      background: var(--green-tint);
     }
 
     .chapter-num {
-      flex-shrink: 0;
-      font-family: "Cairo", sans-serif;
-      font-weight: 700;
-      font-size: 0.8rem;
-      color: var(--accent);
-      background: var(--accent-tint);
-      border-radius: 6px;
-      padding: 0.2rem 0.5rem;
-      min-width: 2rem;
+      display: inline-block;
+      min-width: 1.9rem;
+      margin-top: 0.25rem;
+      padding: 0.12rem 0.25rem;
+      background: var(--gold-tint);
+      border: 1px solid rgba(193, 154, 75, 0.18);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--gold-ink);
       text-align: center;
-      margin-top: 0.15rem;
       direction: ltr;
       unicode-bidi: isolate;
     }
 
     .chapter-info {
-      flex: 1;
       min-width: 0;
     }
 
     .chapter-title {
-      font-size: 1rem;
-      font-weight: 600;
+      margin: 0 0 0.1rem;
+      font-size: 0.93rem;
+      font-weight: 500;
+      line-height: 1.65;
       color: var(--ink);
-      margin: 0 0 0.15rem;
-      line-height: 1.5;
     }
 
     .chapter-meta {
-      font-size: 0.78rem;
-      color: var(--ink-soft);
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem 0.85rem;
+      gap: 0.25rem 0.8rem;
+      font-size: 0.72rem;
+      color: var(--ink-faint);
     }
 
-    .chapter-meta .num {
-      direction: ltr;
-      unicode-bidi: isolate;
+    .chapter-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
     }
 
     .chapter-action {
-      flex-shrink: 0;
-      margin-top: 0.15rem;
+      margin-top: 0.1rem;
+    }
+
+    .chapter .icon-btn {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+
+    .chapter .icon-btn svg {
+      width: 13px;
+      height: 13px;
     }
 
     /* ---------- Empty state ---------- */
     .empty {
-      text-align: center;
-      padding: 3rem 1rem;
-      color: var(--ink-soft);
-      background: var(--bg-card);
-      border: 1px dashed var(--border);
-      border-radius: var(--radius);
       display: none;
+      padding: 3rem 1rem;
+      background: var(--surface);
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      color: var(--ink-soft);
+      text-align: center;
     }
 
     .empty.is-visible {
@@ -504,57 +521,55 @@ const booksWithUrls = books.map((book) => {
     }
 
     /* ---------- Responsive ---------- */
+    @media (max-width: 760px) {
+      .page-hero {
+        grid-template-columns: 1fr;
+        align-items: start;
+        gap: 1.4rem;
+      }
+
+      .ledger {
+        width: 100%;
+      }
+
+      .ledger-item {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
     @media (max-width: 640px) {
       :global(html) {
-        scroll-padding-top: 10.5rem;
+        scroll-padding-top: 11.5rem;
       }
 
       .page {
-        padding: 2rem 1rem 4rem;
+        padding-top: 1.75rem;
       }
 
       .toolbar {
-        top: 6.5rem;
+        top: var(--header-h);
       }
 
-      .stats {
-        grid-template-columns: 1fr;
-        gap: 0.75rem;
+      .toolbar-inner {
+        flex-wrap: wrap;
       }
 
-      .stat {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        text-align: right;
-        padding: 0.85rem 1.1rem;
+      .search {
+        flex-basis: 100%;
       }
 
-      .stat .value {
-        font-size: 1.4rem;
-        margin: 0;
-        order: 2;
+      .toolbar-actions {
+        width: 100%;
       }
 
-      .stat .label {
-        order: 1;
-      }
-
-      .toolbar-actions .btn span {
-        display: none;
-      }
-
-      .toolbar-actions .btn {
-        padding: 0.6rem 0.7rem;
-      }
-
-      .book {
-        scroll-margin-top: 10.5rem;
+      .tool-btn {
+        flex: 1;
       }
 
       .book summary {
-        padding: 1rem 1rem;
         gap: 0.75rem;
+        padding: 1rem;
       }
 
       .book-num {
@@ -564,21 +579,57 @@ const booksWithUrls = books.map((book) => {
       }
 
       .book-title {
-        font-size: 1.15rem;
+        font-size: 1.12rem;
+      }
+
+      .book-meta {
+        gap: 0.25rem 0.65rem;
+        font-size: 0.71rem;
+      }
+
+      .book-actions {
+        gap: 0.35rem;
+      }
+
+      .book .icon-btn {
+        width: 1.95rem;
+        height: 1.95rem;
       }
 
       .chapters {
-        padding: 0 1rem 1rem;
+        padding: 0.25rem 0.85rem 0.8rem;
       }
 
-      .yt-btn {
-        width: 2rem;
-        height: 2rem;
+      .chapter {
+        grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+        gap: 0.65rem;
+        padding: 0.72rem 0.35rem;
       }
 
-      .yt-btn svg {
-        width: 14px;
-        height: 14px;
+      .chapter-title {
+        font-size: 0.88rem;
+      }
+
+      .chapter-meta {
+        font-size: 0.69rem;
+      }
+
+      .book {
+        scroll-margin-top: 11.5rem;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .ledger-item {
+        padding: 0.7rem 0.5rem;
+      }
+
+      .ledger-value {
+        font-size: 1.4rem;
+      }
+
+      .book-meta .dot {
+        display: none;
       }
     }
 
@@ -592,44 +643,49 @@ const booksWithUrls = books.map((book) => {
       .toolbar {
         display: none;
       }
+
       .book {
         box-shadow: none;
         break-inside: avoid;
         border-color: #ddd;
       }
+
       .book summary {
         padding: 0.75rem 1rem;
       }
+
       .book:not([open]) .chapters {
         display: block;
       }
     }
   </style>
 
-  <main class='page'>
-    <header class='page-header'>
-      <span class='kicker'>فهرس الدروس</span>
-      <h1>كرسي الإمام مالك</h1>
-      <p>
-        فهرس الكتب والأبواب والأحاديث في سلسلة دروس موطأ الإمام مالك، مرتّبة حسب
-        ترتيب الدروس.
-      </p>
-    </header>
+  <main id='main' class='page'>
+    <header class='page-hero'>
+      <div>
+        <span class='kicker'>فهرس الدروس</span>
+        <h1>فهرسُ المُوَطَّأ</h1>
+        <p>
+          الكتب والأبواب والأحاديث في سلسلة دروس موطأ الإمام مالك، مرتّبة حسب
+          تسلسل الدروس، مع رابطٍ مباشر إلى موضع الشرح.
+        </p>
+      </div>
 
-    <section class='stats' aria-label='إحصاءات'>
-      <div class='stat'>
-        <span class='value'>{num(totalBooks)}</span>
-        <span class='label'>كتاب</span>
+      <div class='ledger' aria-label='إحصاءات الفهرس'>
+        <div class='ledger-item'>
+          <span class='ledger-value'>{formatNumber(totalBooks)}</span>
+          <span class='ledger-label'>كتاب</span>
+        </div>
+        <div class='ledger-item'>
+          <span class='ledger-value'>{formatNumber(totalChapters)}</span>
+          <span class='ledger-label'>باب</span>
+        </div>
+        <div class='ledger-item'>
+          <span class='ledger-value'>{formatNumber(totalHadiths)}</span>
+          <span class='ledger-label'>حديث</span>
+        </div>
       </div>
-      <div class='stat'>
-        <span class='value'>{num(totalChapters)}</span>
-        <span class='label'>باب</span>
-      </div>
-      <div class='stat'>
-        <span class='value'>{num(totalHadiths)}</span>
-        <span class='label'>حديث</span>
-      </div>
-    </section>
+    </header>
 
     <div class='toolbar' id='toolbar'>
       <div class='toolbar-inner'>
@@ -647,25 +703,25 @@ const booksWithUrls = books.map((book) => {
             viewBox='0 0 24 24'
             fill='none'
             stroke='currentColor'
-            stroke-width='2'
+            stroke-width='1.8'
             stroke-linecap='round'
             stroke-linejoin='round'
             aria-hidden='true'
           >
-            <circle cx='11' cy='11' r='8'></circle>
-            <line x1='21' y1='21' x2='16.65' y2='16.65'></line>
+            <circle cx='11' cy='11' r='7'></circle>
+            <line x1='20' y1='20' x2='16.2' y2='16.2'></line>
           </svg>
         </label>
 
         <div class='toolbar-actions'>
-          <button class='btn' id='expand-all' type='button'>
+          <button class='tool-btn' id='expand-all' type='button'>
             <svg
               width='14'
               height='14'
               viewBox='0 0 24 24'
               fill='none'
               stroke='currentColor'
-              stroke-width='2.2'
+              stroke-width='2'
               stroke-linecap='round'
               stroke-linejoin='round'
               aria-hidden='true'
@@ -675,14 +731,14 @@ const booksWithUrls = books.map((book) => {
             </svg>
             <span>فتح الكل</span>
           </button>
-          <button class='btn' id='collapse-all' type='button'>
+          <button class='tool-btn' id='collapse-all' type='button'>
             <svg
               width='14'
               height='14'
               viewBox='0 0 24 24'
               fill='none'
               stroke='currentColor'
-              stroke-width='2.2'
+              stroke-width='2'
               stroke-linecap='round'
               stroke-linejoin='round'
               aria-hidden='true'
@@ -705,26 +761,35 @@ const booksWithUrls = books.map((book) => {
           open={index === 0}
         >
           <summary>
-            <span class='book-num'>{num(book.book_number)}</span>
+            <span class='book-num'>{formatNumber(book.book_number)}</span>
+
             <div class='book-info'>
               <h2 class='book-title'>{book.title}</h2>
               <div class='book-meta'>
                 <span>
-                  <span class='num'>{num(book.hadith_count)}</span> حديث
+                  <span class='num'>{formatNumber(book.hadith_count)}</span>{" "}
+                  حديث
                 </span>
-                <span class='dot' />
+                <span class='dot' aria-hidden='true' />
                 <span>
-                  <span class='num'>{num(book.chapters.length)}</span> باب
+                  <span class='num'>{formatNumber(book.chapters.length)}</span>{" "}
+                  باب
                 </span>
                 {book.start_episode != null && (
                   <>
-                    <span class='dot' />
+                    <span class='dot' aria-hidden='true' />
                     <span>
-                      الدروس <span class='num'>{num(book.start_episode)}</span>
+                      الدروس{" "}
+                      <span class='num'>
+                        {formatNumber(book.start_episode)}
+                      </span>
                       {book.end_episode != null &&
                         book.end_episode !== book.start_episode && (
                           <>
-                            –<span class='num'>{num(book.end_episode)}</span>
+                            –
+                            <span class='num'>
+                              {formatNumber(book.end_episode)}
+                            </span>
                           </>
                         )}
                     </span>
@@ -733,34 +798,28 @@ const booksWithUrls = books.map((book) => {
               </div>
             </div>
 
-            <div class='book-summary-actions'>
+            <div class='book-actions'>
               {book.url && (
                 <a
-                  class='yt-btn yt-btn--lg'
+                  class='icon-btn'
                   href={book.url}
                   target='_blank'
                   rel='noopener'
                   aria-label={`تشغيل ${book.title} على يوتيوب`}
                   title='تشغيل على يوتيوب'
                 >
-                  <svg
-                    viewBox='0 0 24 24'
-                    fill='currentColor'
-                    aria-hidden='true'
-                  >
-                    <path d='M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z' />
-                  </svg>
+                  <PlayIcon size={15} />
                 </a>
               )}
 
               <svg
                 class='chevron'
-                width='20'
-                height='20'
+                width='18'
+                height='18'
                 viewBox='0 0 24 24'
                 fill='none'
                 stroke='currentColor'
-                stroke-width='2'
+                stroke-width='1.8'
                 stroke-linecap='round'
                 stroke-linejoin='round'
                 aria-hidden='true'
@@ -777,23 +836,31 @@ const booksWithUrls = books.map((book) => {
                 data-search={chapter.title}
                 data-book={book.title}
               >
-                <span class='chapter-num'>{num(chapter.chapter_number)}</span>
+                <span class='chapter-num'>
+                  {formatNumber(chapter.chapter_number)}
+                </span>
+
                 <div class='chapter-info'>
                   <p class='chapter-title'>{chapter.title}</p>
                   <div class='chapter-meta'>
                     <span>
-                      <span class='num'>{num(chapter.hadith_count)}</span> حديث
+                      <span class='num'>
+                        {formatNumber(chapter.hadith_count)}
+                      </span>{" "}
+                      حديث
                     </span>
                     {chapter.start_episode != null && (
                       <span>
                         الدرس{" "}
-                        <span class='num'>{num(chapter.start_episode)}</span>
+                        <span class='num'>
+                          {formatNumber(chapter.start_episode)}
+                        </span>
                         {chapter.end_episode != null &&
                           chapter.end_episode !== chapter.start_episode && (
                             <>
                               –
                               <span class='num'>
-                                {num(chapter.end_episode)}
+                                {formatNumber(chapter.end_episode)}
                               </span>
                             </>
                           )}
@@ -805,20 +872,14 @@ const booksWithUrls = books.map((book) => {
                 {chapter.url && (
                   <div class='chapter-action'>
                     <a
-                      class='yt-btn'
+                      class='icon-btn'
                       href={chapter.url}
                       target='_blank'
                       rel='noopener'
                       aria-label={`تشغيل ${chapter.title} على يوتيوب`}
                       title='تشغيل على يوتيوب'
                     >
-                      <svg
-                        viewBox='0 0 24 24'
-                        fill='currentColor'
-                        aria-hidden='true'
-                      >
-                        <path d='M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z' />
-                      </svg>
+                      <PlayIcon size={13} />
                     </a>
                   </div>
                 )}
@@ -902,11 +963,11 @@ const booksWithUrls = books.map((book) => {
 
     // ---------- Expand / collapse all ----------
     document.getElementById("expand-all")?.addEventListener("click", () => {
-      bookEls.forEach((b) => (b.open = true))
+      bookEls.forEach((book) => (book.open = true))
     })
 
     document.getElementById("collapse-all")?.addEventListener("click", () => {
-      bookEls.forEach((b) => (b.open = false))
+      bookEls.forEach((book) => (book.open = false))
     })
 
     // ---------- Deep-link: open book from hash ----------

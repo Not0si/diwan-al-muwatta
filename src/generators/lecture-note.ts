@@ -14,7 +14,7 @@ export async function getLectureNotes() {
           minute,
           second,
           totalSeconds: minute * 60 + second,
-          timeString: `${minute}:${second}`,
+          timeString: `${minute}:${String(second).padStart(2, "0")}`,
           detail: cells[3] ?? "",
           episode: Number(cells[4]) || 0,
         }

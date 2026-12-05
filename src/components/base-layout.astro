@@ -12,6 +12,7 @@ const {
 } = Astro.props
 
 const currentPath = Astro.url.pathname
+const year = new Date().getFullYear()
 
 const navItems = [
   { href: "/", label: "الرئيسية" },
@@ -26,264 +27,39 @@ const navItems = [
     <meta name='viewport' content='width=device-width, initial-scale=1.0' />
     <title>{title}</title>
     <meta name='description' content={description} />
+    <meta name='theme-color' content='#f5f0e5' />
+    <link rel='icon' type='image/png' href='/favicon-96x96.png' sizes='96x96' />
+    <link rel='icon' type='image/svg+xml' href='/favicon.svg' />
+    <link rel='shortcut icon' href='/favicon.ico' />
+    <link rel='apple-touch-icon' sizes='180x180' href='/apple-touch-icon.png' />
+    <link rel='manifest' href='/site.webmanifest' />
     <link rel='preconnect' href='https://fonts.googleapis.com' />
     <link rel='preconnect' href='https://fonts.gstatic.com' crossorigin />
     <link
-      href='https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Amiri:wght@700&display=swap'
+      href='https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap'
       rel='stylesheet'
     />
-    <style is:global>
-      :root {
-        --bg: #faf7f2;
-        --bg-card: #ffffff;
-        --ink: #1c1a17;
-        --ink-soft: #5b554c;
-        --ink-faint: #9a9288;
-        --accent: #8a6d3b;
-        --accent-soft: #c9a961;
-        --accent-tint: rgba(138, 109, 59, 0.08);
-        --border: #e8e0d3;
-        --border-soft: #f0eadf;
-        --shadow:
-          0 1px 2px rgba(28, 26, 23, 0.04),
-          0 8px 24px -12px rgba(28, 26, 23, 0.12);
-        --radius: 16px;
-        --radius-sm: 10px;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html {
-        scroll-behavior: smooth;
-      }
-
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-      }
-
-      body {
-        font-family:
-          "Cairo",
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-        line-height: 1.7;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
-
-      /* ---------- Site header ---------- */
-      .site-header {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        background: rgba(250, 247, 242, 0.88);
-        backdrop-filter: saturate(180%) blur(12px);
-        -webkit-backdrop-filter: saturate(180%) blur(12px);
-        border-bottom: 1px solid transparent;
-        transition: border-color 0.2s ease;
-      }
-
-      .site-header.is-stuck {
-        border-bottom-color: var(--border);
-      }
-
-      .site-header-inner {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 0.75rem 1.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1.5rem;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.6rem;
-        flex-shrink: 0;
-        font-family: "Amiri", serif;
-        font-weight: 700;
-        font-size: 1.15rem;
-        color: var(--ink);
-      }
-
-      .brand-mark {
-        width: 2rem;
-        height: 2rem;
-        border-radius: 8px;
-        background: linear-gradient(135deg, var(--accent), var(--accent-soft));
-        color: #fff;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.9rem;
-        box-shadow: 0 4px 12px -4px rgba(138, 109, 59, 0.5);
-      }
-
-      .brand-text {
-        display: inline-block;
-        line-height: 1.1;
-      }
-
-      .brand-text small {
-        display: block;
-        font-family: "Cairo", sans-serif;
-        font-size: 0.68rem;
-        font-weight: 600;
-        color: var(--ink-soft);
-        letter-spacing: 0.04em;
-      }
-
-      /* ---------- Nav ---------- */
-      .site-nav {
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-      }
-
-      .site-nav a {
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: var(--ink-soft);
-        padding: 0.5rem 0.9rem;
-        border-radius: 999px;
-        transition:
-          background 0.15s ease,
-          color 0.15s ease;
-        white-space: nowrap;
-      }
-
-      .site-nav a:hover {
-        color: var(--accent);
-        background: var(--accent-tint);
-      }
-
-      .site-nav a[aria-current="page"] {
-        color: var(--accent);
-        background: var(--accent-tint);
-      }
-
-      .site-nav a:focus-visible {
-        outline: 2px solid var(--accent-soft);
-        outline-offset: 2px;
-      }
-
-      /* ---------- Mobile menu toggle button ---------- */
-      .menu-toggle {
-        display: none;
-        background: none;
-        border: none;
-        cursor: pointer;
-        padding: 0.5rem;
-        color: var(--ink);
-        border-radius: 8px;
-        touch-action: manipulation;
-      }
-
-      .menu-toggle:hover {
-        background: var(--accent-tint);
-      }
-
-      .menu-toggle svg {
-        width: 22px;
-        height: 22px;
-      }
-
-      /* ---------- Mobile nav drawer ---------- */
-      @media (max-width: 640px) {
-        .site-header-inner {
-          padding: 0.6rem 1rem;
-        }
-
-        .menu-toggle {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .site-nav {
-          position: absolute;
-          top: 100%;
-          left: 1rem;
-          right: 1rem;
-          background: var(--bg-card);
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.35rem;
-          padding: 0.75rem;
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          box-shadow: var(--shadow);
-          opacity: 0;
-          visibility: hidden;
-          transform: translateY(-8px);
-          transition:
-            opacity 0.2s ease,
-            transform 0.2s ease,
-            visibility 0.2s ease;
-          z-index: 40;
-        }
-
-        .site-nav.is-open {
-          opacity: 1;
-          visibility: visible;
-          transform: translateY(0);
-        }
-
-        .site-nav a {
-          font-size: 0.95rem;
-          padding: 0.75rem 1rem;
-          border-radius: var(--radius-sm);
-          text-align: right;
-        }
-      }
-
-      /* ---------- Site footer ---------- */
-      .site-footer {
-        margin-top: 5rem;
-        border-top: 1px solid var(--border);
-        padding: 2rem 1.5rem;
-        text-align: center;
-        font-size: 0.85rem;
-        color: var(--ink-soft);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-          animation-duration: 0.001ms !important;
-          transition-duration: 0.001ms !important;
-        }
-        html {
-          scroll-behavior: auto;
-        }
-      }
-    </style>
   </head>
   <body>
+    <a class='skip-link' href='#main'>
+      تجاوز إلى المحتوى
+    </a>
+
     <header class='site-header' id='site-header'>
-      <div class='site-header-inner'>
-        <a class='brand' href='/' aria-label='الصفحة الرئيسية'>
+      <div class='site-header-inner container'>
+        <a
+          class='brand'
+          href='/'
+          aria-label='كرسي الإمام مالك — الصفحة الرئيسية'
+        >
           <span class='brand-mark' aria-hidden='true'>
-            م
+            <span class='brand-diamond brand-diamond--gold'></span>
+            <span class='brand-diamond brand-diamond--green'></span>
+            <span class='brand-letter'>م</span>
           </span>
           <span class='brand-text'>
-            كرسي الإمام مالك
-            <small>شرح موطأ الإمام مالك</small>
+            <span class='brand-title'>كرسي الإمام مالك</span>
+            <span class='brand-sub'>دِيوَانُ المُوَطَّأ</span>
           </span>
         </a>
 
@@ -292,26 +68,27 @@ const navItems = [
           class='menu-toggle'
           id='menu-toggle-btn'
           aria-expanded='false'
+          aria-controls='site-nav'
           aria-label='القائمة الرئيسية'
         >
           <svg
-            class='icon-menu'
             viewBox='0 0 24 24'
             fill='none'
             stroke='currentColor'
-            stroke-width='2.2'
+            stroke-width='1.8'
             stroke-linecap='round'
-            stroke-linejoin='round'
+            aria-hidden='true'
           >
-            <line x1='3' y1='12' x2='21' y2='12'></line>
-            <line x1='3' y1='6' x2='21' y2='6'></line>
-            <line x1='3' y1='18' x2='21' y2='18'></line>
+            <line x1='4' y1='7' x2='20' y2='7'></line>
+            <line x1='4' y1='12' x2='20' y2='12'></line>
+            <line x1='4' y1='17' x2='20' y2='17'></line>
           </svg>
         </button>
 
         <nav class='site-nav' id='site-nav' aria-label='التنقل الرئيسي'>
           {navItems.map((item) => (
             <a
+              class='nav-link'
               href={item.href}
               aria-current={
                 item.href === "/"
@@ -333,7 +110,71 @@ const navItems = [
     <slot />
 
     <footer class='site-footer'>
-      <p>كرسي الإمام مالك — شرح موطأ الإمام مالك</p>
+      <div class='footer-main container'>
+        <div class='footer-brand'>
+          <a class='brand brand--footer' href='/' aria-label='الصفحة الرئيسية'>
+            <span class='brand-mark brand-mark--sm' aria-hidden='true'>
+              <span class='brand-diamond brand-diamond--gold'></span>
+              <span class='brand-diamond brand-diamond--green'></span>
+              <span class='brand-letter'>م</span>
+            </span>
+            <span class='brand-text'>
+              <span class='brand-title'>كرسي الإمام مالك</span>
+              <span class='brand-sub'>دِيوَانُ المُوَطَّأ</span>
+            </span>
+          </a>
+          <p class='footer-desc'>
+            مشروعٌ لفهرسة وتكشيف دروس شرح موطأ الإمام مالك، يربط كل مسألة
+            بموضعها من الكتاب والباب، وبدقيقة بدايتها في الدرس.
+          </p>
+        </div>
+
+        <nav class='footer-nav' aria-label='روابط الموقع'>
+          <h2 class='footer-heading'>استكشف</h2>
+          <div class='footer-links'>
+            {navItems.map((item) => (
+              <a href={item.href}>{item.label}</a>
+            ))}
+          </div>
+        </nav>
+
+        <div class='footer-about'>
+          <h2 class='footer-heading'>عن المشروع</h2>
+          <p class='footer-desc'>
+            سلسلة دروس كرسي الإمام مالك لشرح موطأ الإمام مالك، إعداد وتوثيق
+            الشيخ د. سعيد الكملي.
+          </p>
+          <a
+            class='footer-playlist'
+            href='https://www.youtube.com/playlist?list=PL1N7o8_a8ugtYN75lUB6ExYHiKXVbHxAV'
+            target='_blank'
+            rel='noopener'
+          >
+            قائمة التشغيل على يوتيوب
+            <svg
+              width='13'
+              height='13'
+              viewBox='0 0 24 24'
+              fill='none'
+              stroke='currentColor'
+              stroke-width='2'
+              stroke-linecap='round'
+              stroke-linejoin='round'
+              aria-hidden='true'
+            >
+              <path d='M7 17 17 7'></path>
+              <path d='M8 7h9v9'></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <div class='footer-bottom'>
+        <div class='footer-bottom-inner container'>
+          <span>© {year} كرسي الإمام مالك</span>
+          <span>فهرسٌ علميّ لدروس شرح الموطأ</span>
+        </div>
+      </div>
     </footer>
 
     <script>
@@ -349,14 +190,12 @@ const navItems = [
         window.addEventListener("scroll", onScroll, { passive: true })
       }
 
-      // Mobile menu toggle functionality
       if (menuToggle && siteNav) {
         menuToggle.addEventListener("click", () => {
           const isOpen = siteNav.classList.toggle("is-open")
           menuToggle.setAttribute("aria-expanded", String(isOpen))
         })
 
-        // Close menu when clicking outside
         document.addEventListener("click", (event) => {
           const target = event.target as Node
           if (
@@ -368,7 +207,407 @@ const navItems = [
             menuToggle.setAttribute("aria-expanded", "false")
           }
         })
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && siteNav.classList.contains("is-open")) {
+            siteNav.classList.remove("is-open")
+            menuToggle.setAttribute("aria-expanded", "false")
+            menuToggle.focus()
+          }
+        })
       }
     </script>
+    <style>
+      .skip-link {
+        position: fixed;
+        top: 0.75rem;
+        inset-inline-start: 0.75rem;
+        z-index: 100;
+        padding: 0.65rem 1rem;
+        border-radius: 8px;
+        background: var(--green);
+        color: #fbf7ec;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transform: translateY(-160%);
+        transition: transform 0.2s ease;
+      }
+
+      .skip-link:focus-visible {
+        transform: translateY(0);
+        outline-color: var(--gold-soft);
+      }
+
+      /* ---------- Header ---------- */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(245, 240, 229, 0.86);
+        backdrop-filter: saturate(160%) blur(14px);
+        -webkit-backdrop-filter: saturate(160%) blur(14px);
+        border-bottom: 1px solid transparent;
+        transition:
+          border-color 0.25s ease,
+          box-shadow 0.25s ease;
+      }
+
+      .site-header.is-stuck {
+        border-bottom-color: var(--line);
+        box-shadow: 0 12px 30px -26px rgba(30, 36, 31, 0.4);
+      }
+
+      .site-header-inner {
+        min-height: var(--header-h);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.8rem;
+        flex-shrink: 0;
+      }
+
+      .brand-mark {
+        position: relative;
+        width: 2.6rem;
+        height: 2.6rem;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+
+      .brand-mark--sm {
+        width: 2.25rem;
+        height: 2.25rem;
+      }
+
+      .brand-diamond {
+        position: absolute;
+        width: 1.95rem;
+        height: 1.95rem;
+        border-radius: 0.5rem;
+        transform: rotate(45deg);
+      }
+
+      .brand-mark--sm .brand-diamond {
+        width: 1.68rem;
+        height: 1.68rem;
+        border-radius: 0.42rem;
+      }
+
+      .brand-diamond--gold {
+        background: var(--gold);
+        transform: rotate(45deg) translate(-2px, -2px);
+        opacity: 0.85;
+      }
+
+      .brand-diamond--green {
+        background: linear-gradient(
+          135deg,
+          #245340 0%,
+          var(--green) 55%,
+          #143529 100%
+        );
+        box-shadow: 0 7px 16px -10px rgba(16, 42, 33, 0.65);
+      }
+
+      .brand-diamond--green::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border: 1px solid rgba(245, 240, 229, 0.16);
+        border-radius: 0.34rem;
+      }
+
+      .brand-letter {
+        position: relative;
+        z-index: 1;
+        font-family: var(--font-display);
+        font-size: 1.22rem;
+        font-weight: 700;
+        color: #f8f2e4;
+        transform: translateY(2px);
+        line-height: 1;
+      }
+
+      .brand-mark--sm .brand-letter {
+        font-size: 1.05rem;
+      }
+
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.05rem;
+        line-height: 1.15;
+      }
+
+      .brand-title {
+        font-family: var(--font-display);
+        font-size: 1.18rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .brand-sub {
+        font-family: var(--font-body);
+        font-size: 0.62rem;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        color: var(--gold-ink);
+      }
+
+      .brand--footer .brand-title {
+        font-size: 1.3rem;
+      }
+
+      /* ---------- Nav ---------- */
+      .site-nav {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+
+      .nav-link {
+        position: relative;
+        padding: 0.55rem 0.85rem;
+        font-size: 0.87rem;
+        font-weight: 500;
+        color: var(--ink-soft);
+        border-radius: 8px;
+        transition:
+          color 0.18s ease,
+          background 0.18s ease;
+        white-space: nowrap;
+      }
+
+      .nav-link::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0.85rem;
+        bottom: 0.25rem;
+        height: 1.5px;
+        background: var(--gold);
+        transform: scaleX(0);
+        transform-origin: center;
+        transition: transform 0.22s ease;
+      }
+
+      .nav-link:hover {
+        color: var(--green);
+        background: var(--gold-tint);
+      }
+
+      .nav-link[aria-current="page"] {
+        color: var(--green);
+        font-weight: 600;
+      }
+
+      .nav-link[aria-current="page"]::after {
+        transform: scaleX(1);
+      }
+
+      /* ---------- Mobile menu ---------- */
+      .menu-toggle {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        padding: 0;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        color: var(--ink);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .menu-toggle:hover {
+        border-color: var(--gold);
+        background: var(--gold-tint);
+      }
+
+      .menu-toggle svg {
+        width: 1.2rem;
+        height: 1.2rem;
+      }
+
+      /* ---------- Footer ---------- */
+      .site-footer {
+        margin-top: clamp(4rem, 8vw, 6rem);
+        border-top: 1px solid var(--line);
+        background: linear-gradient(
+          180deg,
+          rgba(255, 253, 248, 0.35),
+          rgba(236, 228, 210, 0.6)
+        );
+      }
+
+      .footer-main {
+        display: grid;
+        grid-template-columns: 1.5fr 0.65fr 1.1fr;
+        gap: clamp(2rem, 5vw, 4rem);
+        padding-block: 3rem 2.5rem;
+      }
+
+      .footer-brand .brand {
+        margin-bottom: 1rem;
+      }
+
+      .footer-heading {
+        margin-bottom: 1rem;
+        font-family: var(--font-body);
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--gold-ink);
+      }
+
+      .footer-desc {
+        max-width: 24rem;
+        font-size: 0.88rem;
+        line-height: 1.9;
+        color: var(--ink-soft);
+      }
+
+      .footer-links {
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .footer-links a {
+        width: fit-content;
+        font-size: 0.88rem;
+        color: var(--ink-soft);
+        transition: color 0.18s ease;
+      }
+
+      .footer-links a:hover {
+        color: var(--green);
+      }
+
+      .footer-playlist {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 1.25rem;
+        padding-bottom: 0.15rem;
+        border-bottom: 1px solid var(--gold);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--green);
+        transition: gap 0.2s ease;
+      }
+
+      .footer-playlist:hover {
+        gap: 0.55rem;
+      }
+
+      .footer-bottom {
+        border-top: 1px solid var(--line);
+        padding-block: 1.1rem;
+      }
+
+      .footer-bottom-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        font-size: 0.74rem;
+        color: var(--ink-faint);
+      }
+
+      @media (max-width: 760px) {
+        .footer-main {
+          grid-template-columns: 1fr 1fr;
+        }
+
+        .footer-brand {
+          grid-column: 1 / -1;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .site-header-inner {
+          gap: 0.75rem;
+        }
+
+        .brand-title {
+          font-size: 1.05rem;
+        }
+
+        .brand-sub {
+          font-size: 0.56rem;
+        }
+
+        .menu-toggle {
+          display: inline-flex;
+        }
+
+        .site-nav {
+          position: absolute;
+          top: calc(100% + 0.5rem);
+          inset-inline: 1rem;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0.25rem;
+          padding: 0.6rem;
+          background: var(--surface);
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          box-shadow: var(--shadow-md);
+          opacity: 0;
+          visibility: hidden;
+          transform: translateY(-6px);
+          transition:
+            opacity 0.2s ease,
+            transform 0.2s ease,
+            visibility 0.2s ease;
+          z-index: 40;
+        }
+
+        .site-nav.is-open {
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0);
+        }
+
+        .nav-link {
+          padding: 0.75rem 0.9rem;
+          border-radius: 9px;
+          font-size: 0.92rem;
+          text-align: right;
+        }
+
+        .nav-link::after {
+          display: none;
+        }
+
+        .nav-link[aria-current="page"] {
+          background: var(--green-tint);
+        }
+
+        .footer-main {
+          grid-template-columns: 1fr;
+          gap: 2rem;
+          padding-block: 2.5rem 2rem;
+        }
+
+        .footer-brand {
+          grid-column: auto;
+        }
+
+        .footer-bottom-inner {
+          justify-content: center;
+          text-align: center;
+        }
+      }
+    </style>
   </body>
 </html>

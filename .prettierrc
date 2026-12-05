@@ -8,5 +8,6 @@
   "arrowParens": "always",
   "bracketSpacing": true,
   "jsxSingleQuote": true,
-  "endOfLine": "lf"
+  "endOfLine": "lf",
+  "plugins": ["prettier-plugin-astro"]
 }

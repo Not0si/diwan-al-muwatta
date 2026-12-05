@@ -3,155 +3,897 @@ import BaseLayout from "../components/base-layout.astro"
 import BookCard from "../components/BookCard.astro"
 import { getDiwanBooks } from "../generators/diwan-books"
 import { getTimeline } from "../generators/timeline"
+import { formatNumber, formatPlural } from "../utils/format"
 
 const timeline = await getTimeline()
 const books = await getDiwanBooks(timeline)
 
 const totalBooks = books.length
-const num = (n: number | null | undefined) =>
-  n == null ? "" : n.toLocaleString("ar-MA", { useGrouping: false })
+const totalChapters = books.reduce((sum, book) => sum + book.chapters.length, 0)
+const totalHadiths = books.reduce((sum, book) => sum + book.hadith_count, 0)
+const totalEpisodes = new Set(timeline.map((item) => item.episode)).size
 
 const featuredBooks = books.slice(0, 4)
+const folioBooks = books.slice(0, 4)
 const themeCycle = ["emerald", "burgundy", "navy", "gold"] as const
+
+const pad2 = (value: number) => String(value).padStart(2, "0")
+
+const features = [
+  {
+    number: "01",
+    title: "فهرسة هيكلية",
+    description:
+      "كل درس مربوط بالكتاب والباب ورقم الحديث في الموطأ، وفق تسلسل السلسلة.",
+    icon: "book",
+  },
+  {
+    number: "02",
+    title: "روابط زمنية",
+    description:
+      "انتقل مباشرة إلى الدقيقة التي تبدأ فيها المسألة، دون تصفح الفيديو كاملًا.",
+    icon: "clock",
+  },
+  {
+    number: "03",
+    title: "بحثٌ موحّد",
+    description:
+      "ابحث في الكتب والأبواب والجدول الزمني، واعثر على موضعك في لحظات.",
+    icon: "search",
+  },
+]
 ---
 
-<BaseLayout title='كرسي الإمام مالك — الصفحة الرئيسية'>
+<BaseLayout
+  title='كرسي الإمام مالك — دِيوَانُ المُوَطَّأ'
+  description='فهرس علمي لدروس شرح موطأ الإمام مالك، يربط كل مسألة بموضعها من الكتاب والباب وبدقيقة بدايتها في الدرس.'
+>
   <style>
-    /* Feature & Layout CSS retained from your setup */
+    /* ---------- Hero ---------- */
     .hero {
-      position: relative;
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 4rem 1.5rem 3rem;
-      text-align: center;
-      overflow: hidden;
+      padding-block: clamp(2.5rem, 6vw, 4.75rem) clamp(2rem, 4vw, 3rem);
     }
 
-    .hero-kicker {
-      display: inline-block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      background: var(--accent-tint);
-      padding: 0.4rem 1rem;
-      border-radius: 999px;
-      margin-bottom: 1.25rem;
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.9fr);
+      align-items: center;
+      gap: clamp(2.5rem, 6vw, 5.5rem);
     }
 
-    .hero h1 {
-      font-family: "Amiri", serif;
-      font-size: clamp(2rem, 5.5vw, 3.25rem);
+    .hero-copy h1 {
+      margin-top: 1.1rem;
+      font-size: clamp(3rem, 6.4vw, 4.6rem);
       font-weight: 700;
-      line-height: 1.15;
-      margin: 0 0 1.25rem;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-copy h1 span {
+      color: var(--green);
+    }
+
+    .hero-lede {
+      max-width: 35rem;
+      margin-top: 1.3rem;
+      font-size: clamp(0.98rem, 1.4vw, 1.08rem);
+      line-height: 1.95;
+      color: var(--ink-soft);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-top: 2rem;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      margin-top: 2.3rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.78rem;
+      color: var(--ink-faint);
+    }
+
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .hero-meta span::before {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    /* ---------- Folio card ---------- */
+    .hero-folio {
+      width: 100%;
+      max-width: 30rem;
+      justify-self: center;
+      padding-top: 1.5rem;
+    }
+
+    .folio-inner {
+      position: relative;
+      padding: 2.8rem 1.5rem 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px 4px 4px 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .folio-inner::before {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border: 1px solid rgba(193, 154, 75, 0.38);
+      border-radius: 13px 2px 2px 13px;
+      pointer-events: none;
+    }
+
+    .folio-inner::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 7px;
+      background: linear-gradient(180deg, var(--green), var(--green-deep));
+      border-radius: 20px 0 0 20px;
+    }
+
+    .folio-seal {
+      position: absolute;
+      top: -1.4rem;
+      left: 50%;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 3rem;
+      height: 3rem;
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      border-radius: 50%;
+      color: var(--gold-ink);
+      box-shadow: 0 10px 22px -16px rgba(16, 42, 33, 0.6);
+      transform: translateX(-50%);
+    }
+
+    .folio-seal::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(193, 154, 75, 0.3);
+      border-radius: 50%;
+    }
+
+    .folio-kicker {
+      display: block;
+      font-size: 0.63rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--gold-ink);
+      text-align: center;
+    }
+
+    .folio-title {
+      margin: 0.35rem 0 0.25rem;
+      font-size: 1.8rem;
+      text-align: center;
+    }
+
+    .folio-note {
+      margin-bottom: 1rem;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      text-align: center;
+    }
+
+    .folio-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .folio-list li + li {
+      border-top: 1px dashed var(--line);
+    }
+
+    .folio-list a {
+      display: grid;
+      grid-template-columns: 2rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.7rem 0.4rem;
+      border-radius: 8px;
+      transition: background 0.18s ease;
+    }
+
+    .folio-list a:hover {
+      background: var(--gold-tint);
+    }
+
+    .folio-num {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.04em;
+      color: var(--gold-ink);
+    }
+
+    .folio-body {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .folio-book {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.4;
       color: var(--ink);
     }
 
-    .hero h1 em {
-      font-style: normal;
-      color: var(--accent);
+    .folio-meta {
+      font-size: 0.66rem;
+      color: var(--ink-faint);
     }
 
-    .hero p {
-      max-width: 40rem;
-      margin: 0 auto 2rem;
-      font-size: 1.05rem;
-      color: var(--ink-soft);
-      line-height: 1.9;
+    .folio-arrow {
+      color: var(--ink-faint);
+      transition:
+        color 0.18s ease,
+        transform 0.18s ease;
     }
 
-    /* ---------- Books Showcase Grid ---------- */
-    .section {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 0 1.5rem;
+    .folio-list a:hover .folio-arrow {
+      color: var(--green);
+      transform: translateX(-3px);
     }
 
+    .folio-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.4rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.66rem;
+      color: var(--ink-faint);
+    }
+
+    .folio-dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    /* ---------- Stats band ---------- */
+    .stats-wrap {
+      padding-top: 0.75rem;
+    }
+
+    .stats-band {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      overflow: hidden;
+      padding: 1.9rem 1rem;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #1d4637 0%, var(--green-deep) 100%);
+      color: #f7f1e3;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .stats-band::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--pattern-gold);
+      background-size: 140px 140px;
+      opacity: 0.65;
+    }
+
+    .stats-band::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(226, 201, 143, 0.16);
+      border-radius: 15px;
+      pointer-events: none;
+    }
+
+    .stat {
+      position: relative;
+      z-index: 1;
+      padding: 0.15rem 1rem;
+      text-align: center;
+    }
+
+    .stat + .stat {
+      border-inline-start: 1px solid rgba(226, 201, 143, 0.16);
+    }
+
+    .stat-value {
+      display: block;
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--gold-soft);
+    }
+
+    .stat-label {
+      display: block;
+      margin-top: 0.3rem;
+      font-size: 0.75rem;
+      color: rgba(247, 241, 227, 0.72);
+    }
+
+    /* ---------- Section headings ---------- */
     .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 2rem;
       margin-bottom: 2rem;
     }
 
     .section-head h2 {
-      font-family: "Amiri", serif;
-      font-size: clamp(1.5rem, 3vw, 2rem);
-      font-weight: 700;
-      margin: 0 0 0.4rem;
-      color: var(--ink);
+      margin-top: 0.45rem;
+      font-size: clamp(1.7rem, 3vw, 2.2rem);
     }
 
     .section-head p {
-      margin: 0;
+      max-width: 38rem;
+      margin-top: 0.4rem;
+      font-size: 0.92rem;
       color: var(--ink-soft);
     }
 
-    .books-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 1.5rem;
-      margin-bottom: 2rem;
-    }
-
-    .books-more {
-      text-align: center;
-      margin-top: 1rem;
-    }
-
-    .btn {
-      font: inherit;
-      font-size: 0.95rem;
-      font-weight: 700;
-      padding: 0.8rem 1.5rem;
-      border-radius: 8px;
+    .section-link {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      text-decoration: none;
-      cursor: pointer;
+      gap: 0.4rem;
+      padding-bottom: 0.25rem;
+      border-bottom: 1px solid var(--gold);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--green);
+      white-space: nowrap;
+      transition: gap 0.2s ease;
     }
 
-    .btn-ghost {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--ink);
+    .section-link:hover {
+      gap: 0.6rem;
+    }
+
+    /* ---------- Books ---------- */
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 300px));
+      justify-content: center;
+      gap: 1.2rem;
+    }
+
+    /* ---------- Features ---------- */
+    .features {
+      background: linear-gradient(
+        180deg,
+        transparent,
+        rgba(236, 228, 210, 0.55) 14%,
+        rgba(236, 228, 210, 0.55) 86%,
+        transparent
+      );
+    }
+
+    .section-head--center {
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      text-align: center;
+    }
+
+    .section-head--center p {
+      margin-inline: auto;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+
+    .feature {
+      position: relative;
+      padding: 1.75rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      transition:
+        transform 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+
+    .feature:hover {
+      transform: translateY(-3px);
+      border-color: var(--gold-soft);
+      box-shadow: var(--shadow-md);
+    }
+
+    .feature-index {
+      position: absolute;
+      top: 1.7rem;
+      inset-inline-end: 1.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+    }
+
+    .feature-icon {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin-bottom: 1.1rem;
+      background: var(--gold-tint);
+      border: 1px solid rgba(193, 154, 75, 0.35);
+      border-radius: 50%;
+      color: var(--gold-ink);
+    }
+
+    .feature h3 {
+      font-size: 1.18rem;
+    }
+
+    .feature p {
+      margin-top: 0.45rem;
+      font-size: 0.87rem;
+      line-height: 1.85;
+      color: var(--ink-soft);
+    }
+
+    /* ---------- CTA ---------- */
+    .cta-wrap {
+      padding-block: clamp(0.5rem, 2vw, 1.5rem) clamp(1rem, 3vw, 2rem);
+    }
+
+    .cta {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3rem);
+      background: linear-gradient(135deg, #1d4637 0%, var(--green-deep) 100%);
+      border-radius: 26px;
+      color: #f8f2e4;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .cta::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--pattern-gold);
+      background-size: 150px 150px;
+      opacity: 0.7;
+    }
+
+    .cta::after {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border: 1px solid rgba(226, 201, 143, 0.16);
+      border-radius: 18px;
+      pointer-events: none;
+    }
+
+    .cta-inner {
+      position: relative;
+      z-index: 1;
+      max-width: 44rem;
+      margin-inline: auto;
+    }
+
+    .cta h2 {
+      margin: 0.7rem 0 0.8rem;
+      font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+      color: #fbf6ea;
+    }
+
+    .cta p {
+      max-width: 36rem;
+      margin-inline: auto;
+      margin-bottom: 1.75rem;
+      font-size: 0.92rem;
+      line-height: 1.9;
+      color: rgba(248, 242, 228, 0.72);
+    }
+
+    .cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.7rem;
+    }
+
+    .cta .btn:focus-visible {
+      outline-color: var(--gold-soft);
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        gap: 3rem;
+      }
+
+      .hero-copy {
+        text-align: center;
+      }
+
+      .hero-lede {
+        margin-inline: auto;
+      }
+
+      .hero-actions,
+      .hero-meta {
+        justify-content: center;
+      }
+
+      .hero-folio {
+        max-width: 30rem;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .section-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+
+      .section-head--center {
+        align-items: center;
+      }
+
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .stats-band {
+        grid-template-columns: 1fr 1fr;
+        row-gap: 1.4rem;
+      }
+
+      .stat:nth-child(odd) {
+        border-inline-start: 0;
+      }
+
+      .stat:nth-child(n + 3) {
+        padding-top: 1.25rem;
+        border-top: 1px solid rgba(226, 201, 143, 0.16);
+      }
+
+      .books-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .books-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 
-  <!-- Hero Section -->
-  <section class='hero'>
-    <span class='hero-kicker'>شرح موطأ الإمام مالك</span>
-    <h1>
-      كرسي <em>الإمام مالك</em>
-    </h1>
-    <p>
-      سلسلة دروس علمية في شرح موطأ الإمام مالك رحمه الله، مرتّبة وموثّقة حسب
-      الكتب والأبواب، مع فهرس شامل وجدول زمني يسهّل الوصول إلى كل درس.
-    </p>
-  </section>
+  <main id='main'>
+    <!-- Hero -->
+    <section class='hero'>
+      <div class='hero-grid container'>
+        <div class='hero-copy reveal'>
+          <span class='kicker'>شرح موطأ الإمام مالك</span>
+          <h1>
+            دِيوَانُ <span>المُوَطَّأ</span>
+          </h1>
+          <p class='hero-lede'>
+            سلسلة دروس كرسي الإمام مالك في شرح موطأ الإمام مالك، من إعداد وتقديم
+            الشيخ د. سعيد الكملي — فُهرست كتبُها وأبوابُها، ووُصلت مسائلُها
+            بمواضعها في الدرس.
+          </p>
 
-  <!-- Books Showcase Section -->
-  <section class='section'>
-    <div class='section-head'>
-      <h2>نظرة على دِيوَانُ المُوَطَّأِ لِلإِمَامِ مَالِك</h2>
-      <p>اختر كتاباً لتصفح أبوابه وأحاديثه الموثقة</p>
-    </div>
+          <div class='hero-actions'>
+            <a class='btn btn--primary' href='/diwan'>
+              تصفّح الفهرس
+              <svg
+                width='16'
+                height='16'
+                viewBox='0 0 24 24'
+                fill='none'
+                stroke='currentColor'
+                stroke-width='2'
+                stroke-linecap='round'
+                stroke-linejoin='round'
+                aria-hidden='true'
+              >
+                <path d='M19 12H5'></path>
+                <path d='m12 19-7-7 7-7'></path>
+              </svg>
+            </a>
+            <a class='btn btn--ghost' href='/timeline'>
+              الجدول الزمني
+            </a>
+          </div>
 
-    <div class='books-grid'>
-      {featuredBooks.map((book, idx) => (
-        <BookCard
-          bookNumber={book.book_number}
-          title={book.title}
-          hadithCount={book.hadith_count}
-          chapterCount={book.chapters.length}
-          theme={themeCycle[idx % themeCycle.length]}
-        />
-      ))}
-    </div>
+          <div class='hero-meta' aria-label='مزايا المشروع'>
+            <span>فهرسة هيكلية</span>
+            <span>روابط زمنية</span>
+            <span>بحث فوري</span>
+          </div>
+        </div>
 
-    <div class='books-more'>
-      <a class='btn btn-ghost' href='/diwan'>
-        عرض الفهرس الكامل ({num(totalBooks)} كتاب)
-      </a>
-    </div>
-  </section>
+        <aside
+          class='hero-folio reveal reveal-delay-1'
+          aria-label='مختارات من الفهرس'
+        >
+          <div class='folio-inner'>
+            <span class='folio-seal' aria-hidden='true'>
+              <svg
+                width='22'
+                height='22'
+                viewBox='0 0 24 24'
+                fill='none'
+                stroke='currentColor'
+                stroke-width='1.1'
+                stroke-linejoin='round'
+              >
+                <path d='M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z' />
+              </svg>
+            </span>
+
+            <span class='folio-kicker'>مختارات من الفهرس</span>
+            <h2 class='folio-title'>فهرسٌ لكل باب</h2>
+            <p class='folio-note'>من الكتاب إلى الباب إلى الدقيقة.</p>
+
+            <ul class='folio-list'>
+              {folioBooks.map((book, index) => (
+                <li>
+                  <a href={`/diwan#book-${book.book_number}`}>
+                    <span class='folio-num'>{pad2(index + 1)}</span>
+                    <span class='folio-body'>
+                      <span class='folio-book'>{book.title}</span>
+                      <span class='folio-meta'>
+                        {formatPlural(
+                          book.chapters.length,
+                          "باب واحد",
+                          "بابان",
+                          "أبواب",
+                          "بابًا"
+                        )}{" "}
+                        ·{" "}
+                        {formatPlural(
+                          book.hadith_count,
+                          "حديث واحد",
+                          "حديثان",
+                          "أحاديث",
+                          "حديثًا"
+                        )}
+                      </span>
+                    </span>
+                    <svg
+                      class='folio-arrow'
+                      width='15'
+                      height='15'
+                      viewBox='0 0 24 24'
+                      fill='none'
+                      stroke='currentColor'
+                      stroke-width='2'
+                      stroke-linecap='round'
+                      stroke-linejoin='round'
+                      aria-hidden='true'
+                    >
+                      <path d='M19 12H5'></path>
+                      <path d='m12 19-7-7 7-7'></path>
+                    </svg>
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            <div class='folio-foot'>
+              <span>{formatNumber(totalBooks)} كتب</span>
+              <span class='folio-dot' aria-hidden='true'></span>
+              <span>{formatNumber(totalChapters)} بابًا</span>
+              <span class='folio-dot' aria-hidden='true'></span>
+              <span>{formatNumber(totalEpisodes)} درسًا</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class='stats-wrap container' aria-label='إحصاءات الفهرس'>
+      <div class='stats-band' role='list'>
+        <div class='stat' role='listitem'>
+          <span class='stat-value'>{formatNumber(totalBooks)}</span>
+          <span class='stat-label'>كتاب</span>
+        </div>
+        <div class='stat' role='listitem'>
+          <span class='stat-value'>{formatNumber(totalChapters)}</span>
+          <span class='stat-label'>باب</span>
+        </div>
+        <div class='stat' role='listitem'>
+          <span class='stat-value'>{formatNumber(totalHadiths)}</span>
+          <span class='stat-label'>حديث</span>
+        </div>
+        <div class='stat' role='listitem'>
+          <span class='stat-value'>{formatNumber(totalEpisodes)}</span>
+          <span class='stat-label'>درس</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured books -->
+    <section class='section'>
+      <div class='container'>
+        <div class='section-head'>
+          <div>
+            <span class='kicker'>من المكتبة</span>
+            <h2>أبواب الديوان</h2>
+            <p>
+              {formatPlural(
+                featuredBooks.length,
+                "كتاب واحد",
+                "كتابان",
+                "كتب",
+                "كتابًا"
+              )}{" "}
+              من فهرس الموطأ، لكلٍّ بابُه وحديثُه.
+            </p>
+          </div>
+          <a class='section-link' href='/diwan'>
+            عرض الفهرس الكامل
+            <svg
+              width='14'
+              height='14'
+              viewBox='0 0 24 24'
+              fill='none'
+              stroke='currentColor'
+              stroke-width='2'
+              stroke-linecap='round'
+              stroke-linejoin='round'
+              aria-hidden='true'
+            >
+              <path d='M19 12H5'></path>
+              <path d='m12 19-7-7 7-7'></path>
+            </svg>
+          </a>
+        </div>
+
+        <div class='books-grid'>
+          {featuredBooks.map((book, index) => (
+            <BookCard
+              bookNumber={book.book_number}
+              title={book.title}
+              hadithCount={book.hadith_count}
+              chapterCount={book.chapters.length}
+              theme={themeCycle[index % themeCycle.length]}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class='section features'>
+      <div class='container'>
+        <div class='section-head section-head--center'>
+          <span class='kicker'>كيف يعمل</span>
+          <h2>من الدرس إلى الفهرس، بلا عناء</h2>
+          <p>
+            ثلاثة مبادئ تحكم كل صفحة في المشروع، ليكون الوصول إلى العلم أسرع
+            وأدق.
+          </p>
+        </div>
+
+        <div class='features-grid'>
+          {features.map((feature) => (
+            <article class='feature'>
+              <span class='feature-index' aria-hidden='true'>
+                {feature.number}
+              </span>
+
+              <span class='feature-icon' aria-hidden='true'>
+                {feature.icon === "book" && (
+                  <svg
+                    width='19'
+                    height='19'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    stroke-width='1.6'
+                    stroke-linecap='round'
+                    stroke-linejoin='round'
+                  >
+                    <path d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20' />
+                    <path d='M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' />
+                  </svg>
+                )}
+                {feature.icon === "clock" && (
+                  <svg
+                    width='19'
+                    height='19'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    stroke-width='1.6'
+                    stroke-linecap='round'
+                    stroke-linejoin='round'
+                  >
+                    <circle cx='12' cy='12' r='9' />
+                    <path d='M12 7v5l3 2' />
+                  </svg>
+                )}
+                {feature.icon === "search" && (
+                  <svg
+                    width='19'
+                    height='19'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    stroke-width='1.6'
+                    stroke-linecap='round'
+                    stroke-linejoin='round'
+                  >
+                    <circle cx='11' cy='11' r='7' />
+                    <path d='m20 20-3.5-3.5' />
+                  </svg>
+                )}
+              </span>
+
+              <h3>{feature.title}</h3>
+              <p>{feature.description}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class='cta-wrap container'>
+      <div class='cta'>
+        <div class='cta-inner'>
+          <span class='kicker kicker--light'>ابدأ من هنا</span>
+          <h2>من الفهرس إلى الدرس، بنقرةٍ واحدة</h2>
+          <p>
+            تصفح كتب الموطأ وأبوابها، أو انتقل إلى الجدول الزمني واختر الحلقة
+            والدقيقة التي تريد.
+          </p>
+          <div class='cta-actions'>
+            <a class='btn btn--gold' href='/diwan'>
+              تصفّح الفهرس
+            </a>
+            <a class='btn btn--light' href='/timeline'>
+              الجدول الزمني
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 </BaseLayout>
