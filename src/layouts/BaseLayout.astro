@@ -1,0 +1,83 @@
+---
+import "@fontsource/reem-kufi/arabic-600.css"
+import "@fontsource/reem-kufi/latin-600.css"
+import "@fontsource/reem-kufi/arabic-700.css"
+import "@fontsource/reem-kufi/latin-700.css"
+import "@fontsource/ibm-plex-sans-arabic/arabic-400.css"
+import "@fontsource/ibm-plex-sans-arabic/latin-400.css"
+import "@fontsource/ibm-plex-sans-arabic/arabic-500.css"
+import "@fontsource/ibm-plex-sans-arabic/latin-500.css"
+import "@fontsource/ibm-plex-sans-arabic/arabic-600.css"
+import "@fontsource/ibm-plex-sans-arabic/latin-600.css"
+import "@fontsource/ibm-plex-mono/latin-500.css"
+import "../styles/global.css"
+
+import SearchDialog from "@/components/SearchDialog.astro"
+import SiteFooter from "@/components/SiteFooter.astro"
+import SiteHeader from "@/components/SiteHeader.astro"
+
+interface Props {
+  title: string
+  description?: string
+}
+
+const {
+  title,
+  description = "فهرس علمي لدروس شرح موطأ الإمام مالك: كتب وأبواب وأحاديث ومسائل بروابط مباشرة إلى الدقيقة في الدرس.",
+} = Astro.props
+
+const siteName = "ديوان الموطأ — كرسي الإمام مالك"
+---
+
+<!doctype html>
+<html lang='ar' dir='rtl'>
+  <head>
+    <meta charset='utf-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1' />
+    <title>{title}</title>
+    <meta name='description' content={description} />
+    <meta name='theme-color' content='#0e1a33' />
+
+    <meta property='og:type' content='website' />
+    <meta property='og:locale' content='ar_AR' />
+    <meta property='og:site_name' content={siteName} />
+    <meta property='og:title' content={title} />
+    <meta property='og:description' content={description} />
+    <meta name='twitter:card' content='summary' />
+    <meta name='twitter:title' content={title} />
+    <meta name='twitter:description' content={description} />
+
+    <link rel='icon' type='image/svg+xml' href='/favicon.svg' />
+    <link rel='icon' type='image/png' sizes='96x96' href='/favicon-96x96.png' />
+    <link rel='shortcut icon' href='/favicon.ico' />
+    <link rel='apple-touch-icon' sizes='180x180' href='/apple-touch-icon.png' />
+    <link rel='manifest' href='/site.webmanifest' />
+  </head>
+  <body>
+    <a class='skip-link' href='#main'>
+      تجاوز إلى المحتوى
+    </a>
+
+    <SiteHeader />
+
+    <slot />
+
+    <SiteFooter />
+
+    <SearchDialog />
+
+    <div
+      class='toast'
+      id='site-toast'
+      role='status'
+      aria-live='polite'
+      aria-atomic='true'
+    >
+      <span class='toast__inner'></span>
+    </div>
+
+    <script>
+      import "../scripts/app"
+    </script>
+  </body>
+</html>

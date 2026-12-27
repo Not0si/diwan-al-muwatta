@@ -1,0 +1,178 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Icon from "@/components/Icon.astro"
+import Ornament from "@/components/Ornament.astro"
+import { routes } from "@/lib/routes"
+---
+
+<BaseLayout
+  title='إخلاء المسؤولية والاستقلالية — ديوان المُوَطَّأ'
+  description='بيان استقلالية موقع ديوان الموطأ: مبادرة فردية غير تابعة للقائمين على قائمة التشغيل أو فريقهم، وحقوق المحتوى محفوظة لأصحابها.'
+>
+  <main id='main'>
+    <header class='page-hero'>
+      <div class='container page-hero__inner'>
+        <div class='page-hero__copy'>
+          <span class='kicker kicker--light'>شفافية المشروع</span>
+          <h1>إخلاء المسؤولية</h1>
+          <p class='page-hero__lede'>
+            بيانٌ واضح بحدود هذا المشروع وعلاقته بأصحاب المحتوى الأصلي.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <div class='legal-body'>
+      <div class='container container--narrow'>
+        <article class='legal-card'>
+          <Ornament />
+
+          <div class='legal-callout'>
+            <Icon name='info' size={19} />
+            <p>
+              <strong>ديوان الموطأ موقع مستقل تمامًا.</strong> ليس تابعًا للقائمين
+              على قائمة التشغيل على يوتيوب، ولا لفريقهم، ولا للقناة أو الشيخ أو
+              أي جهة رسمية، ولا يتصل بأيٍّ منهم بأي صلة تنظيمية أو مالية أو رسمية.
+            </p>
+          </div>
+
+          <section aria-labelledby='independence-title'>
+            <h2 id='independence-title'>مبادرة فردية مستقلة</h2>
+            <p>
+              هذا الموقع مبادرة فردية لفهرسة وتكشيف دروس سلسلة «كرسي الإمام مالك
+              — شرح موطأ الإمام مالك»، أُنجزت بجهد تطوّعي مستقل بهدف تسهيل الوصول
+              إلى مواضع الشرح. لا يمثّل الموقع أصحاب الدروس ولا يتحدث باسمهم، ولا
+              يُعدّ مصدرًا رسميًا للسلسلة أو لموادها.
+            </p>
+          </section>
+
+          <section aria-labelledby='accuracy-title'>
+            <h2 id='accuracy-title'>فهرس اجتهاديّ غير رسمي</h2>
+            <p>
+              العناوين والتصنيفات والطوابع الزمنية الواردة هنا اجتهاد بشري قابل
+              للخطأ أو النقص أو التأخر عن إضافة الدروس الجديدة، ولا تُغني عن
+              الرجوع إلى الدروس الأصلية المنشورة على قنوات أصحابها والتحقق منها.
+            </p>
+          </section>
+
+          <section aria-labelledby='rights-title'>
+            <h2 id='rights-title'>حقوق المحتوى لأصحابها</h2>
+            <p>
+              جميع الحقوق الفكرية في الدروس المرئية والصوتية وعناوينها محفوظة
+              لأصحابها. لا يستضيف هذا الموقع ملفات الفيديو ولا يعيد نشر المحتوى
+              الأصلي، وإنما يعرض فهرسًا نصيًا وروابط إلى الروابط الرسمية على
+              يوتيوب.
+            </p>
+          </section>
+
+          <section aria-labelledby='links-title'>
+            <h2 id='links-title'>الروابط الخارجية</h2>
+            <p>
+              الروابط المؤدية إلى يوتيوب أو إلى قائمة التشغيل خارجية، وتخضع
+              لسياسات المنصة وشروطها. لا يتحكم هذا الموقع في تلك المنصات ولا
+              يتحمل مسؤولية محتواها أو توفرها.
+            </p>
+          </section>
+
+          <section aria-labelledby='corrections-title'>
+            <h2 id='corrections-title'>التصحيحات والملاحظات</h2>
+            <p>
+              نرحّب بكل ملاحظة أو تصحيح يسهم في دقة الفهرس. أي تحديث على المحتوى
+              يُجرى في حدود هذا المشروع المستقل ولا يمثّل أي موقف رسمي من أصحاب
+              الدروس.
+            </p>
+          </section>
+
+          <div class='legal-actions'>
+            <a class='btn btn--primary' href={routes.home}>
+              <Icon name='arrowRight' size={15} />
+              العودة إلى الرئيسية
+            </a>
+            <a class='btn btn--outline' href={routes.diwan}>
+              تصفّح الفهرس
+            </a>
+            <a class='btn btn--outline' href={routes.timeline}>
+              الجدول الزمني
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .legal-body {
+    padding-block: clamp(1.8rem, 4vw, 3rem) 0.5rem;
+  }
+
+  .legal-card {
+    padding: clamp(1.4rem, 4vw, 2.8rem);
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .legal-card > :global(.ornament) {
+    margin-bottom: 1.25rem;
+  }
+
+  .legal-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.95rem 1.05rem;
+    background: var(--brand-tint);
+    border-inline-start: 3px solid var(--accent-500);
+    border-radius: 10px;
+    color: var(--ink);
+  }
+
+  .legal-callout :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.25rem;
+    color: var(--brand-700);
+  }
+
+  .legal-callout p {
+    font-size: 0.94rem;
+    line-height: 1.95;
+  }
+
+  .legal-callout strong {
+    font-weight: 600;
+    color: var(--brand-800);
+  }
+
+  .legal-card section {
+    margin-top: 1.65rem;
+  }
+
+  .legal-card section h2 {
+    font-size: 1.3rem;
+    line-height: 1.5;
+  }
+
+  .legal-card section p {
+    margin-top: 0.35rem;
+    font-size: 0.94rem;
+    line-height: 2;
+    color: var(--ink-soft);
+  }
+
+  .legal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 2rem;
+    padding-top: 1.35rem;
+    border-top: 1px dashed var(--line);
+  }
+
+  @media (max-width: 520px) {
+    .legal-actions .btn {
+      flex: 1 1 auto;
+    }
+  }
+</style>

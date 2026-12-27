@@ -1,11 +1,10 @@
 // @ts-check
 import { defineConfig } from "astro/config"
 
-import tailwindcss from "@tailwindcss/vite"
-
-// https://astro.build/config
+// https://docs.astro.build/en/reference/configuration-reference/
 export default defineConfig({
-  vite: {
-    plugins: [tailwindcss()],
-  },
+  // The site is a fully static build: data fetching happens at build time
+  // and every interactive feature is a progressive enhancement.
+  output: "static",
+  devToolbar: { enabled: false },
 })

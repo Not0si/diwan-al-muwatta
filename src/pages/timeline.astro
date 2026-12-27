@@ -1,1020 +1,573 @@
 ---
-import BaseLayout from "../components/base-layout.astro"
-import PlayIcon from "../components/PlayIcon.astro"
-import { getKursiData } from "../generators/kursi"
-import { getTimeline } from "../generators/timeline"
-import { addQueryParams } from "../utils/globals"
-import { formatNumber, formatPlural } from "../utils/format"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Icon from "@/components/Icon.astro"
+import TimelineList from "@/components/TimelineList.astro"
+import {
+  countEntries,
+  countHadiths,
+  formatNumber,
+  formatTime,
+} from "@/lib/format"
+import { routes } from "@/lib/routes"
+import { getSiteData } from "@/lib/site-data"
+import { PLAYLIST_URL } from "@/lib/youtube"
 
-const timeline = await getTimeline()
-const { kursiObject } = await getKursiData()
+const { episodes, stats } = await getSiteData()
 
-// Group rows by episode for cleaner presentation
-const episodes = timeline.reduce<{ episode: number; items: typeof timeline }[]>(
-  (acc, item) => {
-    const last = acc[acc.length - 1]
-    if (last && last.episode === item.episode) {
-      last.items.push(item)
-    } else {
-      acc.push({ episode: item.episode, items: [item] })
-    }
-    return acc
-  },
-  []
-)
+const coverage =
+  stats.playlistEpisodes > 0
+    ? Math.min(
+        100,
+        Math.round((stats.indexedEpisodes / stats.playlistEpisodes) * 100)
+      )
+    : 0
 
-const totalRows = timeline.length
-const totalEpisodes = episodes.length
-const totalBooks = new Set(
-  timeline.map((item) => item.book).filter((book) => book.length > 0)
-).size
-
-const prefixLabel: Record<string, { label: string; cls: string }> = {
-  Book: { label: "كتاب", cls: "tag-book" },
-  Chapter: { label: "باب", cls: "tag-chapter" },
-  Hadith: { label: "حديث", cls: "tag-hadith" },
-  None: { label: "", cls: "tag-none" },
-}
-
-// Precompute per-row YouTube URLs (deep-linked to the exact second)
-const episodesWithUrls = episodes.map(({ episode, items }) => {
-  const epUrl = kursiObject[episode]?.url ?? ""
-  return {
-    episode,
-    items: items.map((item) => ({
-      ...item,
-      url: epUrl ? addQueryParams(epUrl, { t: item.totalSeconds ?? 0 }) : "",
-    })),
-  }
-})
+const scopes = [
+  { value: "all", label: "الكل" },
+  { value: "detail", label: "النص" },
+  { value: "book", label: "الكتاب" },
+  { value: "chapter", label: "الباب" },
+  { value: "episode", label: "رقم الدرس" },
+]
 ---
 
 <BaseLayout
-  title='الجدول الزمني — كرسي الإمام مالك'
-  description='الجدول الزمني لدروس كرسي الإمام مالك، مرتّب حسب الحلقات والأوقات.'
+  title='الجدول الزمني للدروس — ديوان المُوَطَّأ'
+  description='الجدول الزمني لدروس كرسي الإمام مالك: كل حلقة مفهرسة بسطورها الزمنية مع روابط مباشرة إلى موضع الشرح على يوتيوب.'
 >
-  <style>
-    .page {
-      width: 100%;
-      max-width: 1000px;
-      margin-inline: auto;
-      padding: clamp(2.25rem, 5vw, 3.75rem) clamp(1.1rem, 4vw, 2rem) 6rem;
-    }
-
-    /* ---------- Page hero ---------- */
-    .page-hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) auto;
-      align-items: end;
-      gap: 2.5rem;
-      margin-bottom: 2rem;
-      padding-bottom: 2.25rem;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .page-hero h1 {
-      margin-top: 0.55rem;
-      font-size: clamp(2.2rem, 4.5vw, 3rem);
-      letter-spacing: -0.01em;
-    }
-
-    .page-hero p {
-      max-width: 36rem;
-      margin-top: 0.6rem;
-      font-size: 0.94rem;
-      color: var(--ink-soft);
-    }
-
-    .ledger {
-      display: flex;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .ledger-item {
-      min-width: 5.2rem;
-      padding: 0.8rem 1rem;
-      text-align: center;
-    }
-
-    .ledger-item + .ledger-item {
-      border-inline-start: 1px solid var(--line);
-    }
-
-    .ledger-value {
-      display: block;
-      font-family: var(--font-display);
-      font-size: 1.65rem;
-      font-weight: 700;
-      line-height: 1.1;
-      color: var(--green);
-    }
-
-    .ledger-label {
-      display: block;
-      margin-top: 0.15rem;
-      font-size: 0.66rem;
-      color: var(--ink-faint);
-    }
-
-    /* ---------- Search panel ---------- */
-    .search-panel {
-      margin-bottom: 2.5rem;
-      padding: 0.9rem;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .search-box {
-      position: relative;
-      display: flex;
-      align-items: center;
-      background: var(--surface-soft);
-      border: 1px solid transparent;
-      border-radius: 10px;
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease,
-        box-shadow 0.18s ease;
-    }
-
-    .search-box:focus-within {
-      background: var(--surface);
-      border-color: var(--gold-soft);
-      box-shadow: 0 0 0 3px var(--gold-tint);
-    }
-
-    .search-icon {
-      position: absolute;
-      inset-inline-start: 1rem;
-      width: 1.05rem;
-      height: 1.05rem;
-      color: var(--ink-faint);
-      pointer-events: none;
-    }
-
-    .search-input {
-      width: 100%;
-      padding-block: 0.8rem;
-      padding-inline: 2.7rem;
-      background: transparent;
-      border: 0;
-      outline: none;
-      font-family: var(--font-body);
-      font-size: 0.9rem;
-      color: var(--ink);
-      direction: rtl;
-    }
-
-    .search-input::placeholder {
-      color: var(--ink-faint);
-    }
-
-    .clear-search {
-      position: absolute;
-      inset-inline-end: 0.7rem;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 1.7rem;
-      height: 1.7rem;
-      padding: 0;
-      background: transparent;
-      border: 0;
-      border-radius: 50%;
-      color: var(--ink-faint);
-      cursor: pointer;
-    }
-
-    .clear-search:hover {
-      background: var(--line-soft);
-      color: var(--ink);
-    }
-
-    .search-input:not(:placeholder-shown) ~ .clear-search {
-      display: flex;
-    }
-
-    .scopes {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-      padding: 0.7rem 0.3rem 0;
-      font-size: 0.78rem;
-    }
-
-    .scope-label {
-      margin-inline-end: 0.25rem;
-      font-size: 0.72rem;
-      color: var(--ink-faint);
-    }
-
-    .scope-btn {
-      padding: 0.28rem 0.75rem;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: var(--ink-soft);
-      cursor: pointer;
-      transition:
-        background 0.16s ease,
-        color 0.16s ease;
-      touch-action: manipulation;
-    }
-
-    .scope-btn:hover {
-      background: var(--gold-tint);
-      color: var(--gold-ink);
-    }
-
-    .scope-btn.is-active {
-      background: var(--green);
-      border-color: var(--green);
-      color: #f7f1e3;
-    }
-
-    .scope-btn:focus-visible {
-      outline: 2px solid var(--gold-ink);
-      outline-offset: 2px;
-    }
-
-    .search-status {
-      display: none;
-      padding: 0.55rem 0.35rem 0;
-      font-size: 0.72rem;
-      color: var(--ink-faint);
-    }
-
-    .search-status.is-visible {
-      display: block;
-    }
-
-    /* ---------- Episodes ---------- */
-    .episodes {
-      display: flex;
-      flex-direction: column;
-      gap: 2.35rem;
-    }
-
-    .episode.is-hidden {
-      display: none;
-    }
-
-    .episode-head {
-      display: flex;
-      align-items: center;
-      gap: 0.9rem;
-      margin-bottom: 0.8rem;
-    }
-
-    .episode-badge {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      min-width: 3.2rem;
-      padding: 0.38rem 0.6rem;
-      background: var(--green);
-      border-radius: 9px;
-      color: var(--gold-soft);
-      line-height: 1;
-    }
-
-    .episode-label {
-      margin-bottom: 0.25rem;
-      font-size: 0.52rem;
-      font-weight: 500;
-      letter-spacing: 0.08em;
-      color: rgba(226, 201, 143, 0.65);
-    }
-
-    .episode-badge strong {
-      font-family: var(--font-display);
-      font-size: 1.1rem;
-      font-weight: 700;
-      direction: ltr;
-    }
-
-    .episode-heading {
-      min-width: 0;
-    }
-
-    .episode-title {
-      font-size: 1.28rem;
-      line-height: 1.35;
-      overflow-wrap: break-word;
-    }
-
-    .episode-sub {
-      margin-top: 0.1rem;
-      font-size: 0.7rem;
-      color: var(--ink-faint);
-    }
-
-    .episode-count {
-      margin-inline-start: auto;
-      font-size: 0.7rem;
-      color: var(--ink-faint);
-      white-space: nowrap;
-    }
-
-    /* ---------- Rows ---------- */
-    .rows {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      overflow: hidden;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .row {
-      position: relative;
-      display: grid;
-      grid-template-columns: 5.2rem minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 1rem;
-      padding: 0.78rem 1.15rem;
-      border-bottom: 1px solid var(--line-soft);
-      transition: background 0.16s ease;
-    }
-
-    .row:last-child {
-      border-bottom: 0;
-    }
-
-    .row:hover {
-      background: var(--surface-soft);
-    }
-
-    .row.is-hidden {
-      display: none;
-    }
-
-    .row.is-book,
-    .row.is-chapter {
-      background: linear-gradient(
-        to left,
-        rgba(27, 67, 50, 0.035),
-        transparent 65%
-      );
-    }
-
-    .row.is-book:hover,
-    .row.is-chapter:hover {
-      background: linear-gradient(
-        to left,
-        rgba(27, 67, 50, 0.07),
-        var(--surface-soft) 70%
-      );
-    }
-
-    .row.is-book {
-      border-inline-start: 2px solid var(--gold);
-    }
-
-    .time {
-      justify-self: start;
-      padding: 0.18rem 0.42rem;
-      background: var(--gold-tint);
-      border: 1px solid rgba(193, 154, 75, 0.16);
-      border-radius: 5px;
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      font-weight: 500;
-      color: var(--gold-ink);
-      text-align: center;
-      white-space: nowrap;
-      direction: ltr;
-      unicode-bidi: isolate;
-    }
-
-    .detail {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-      min-width: 0;
-    }
-
-    .detail-text {
-      font-size: 0.93rem;
-      line-height: 1.55;
-      color: var(--ink);
-      overflow-wrap: break-word;
-      word-break: break-word;
-    }
-
-    .row.is-book .detail-text {
-      font-family: var(--font-display);
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: var(--green);
-    }
-
-    .row.is-chapter .detail-text {
-      font-weight: 600;
-    }
-
-    .tag {
-      flex-shrink: 0;
-      padding: 0.1rem 0.42rem;
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      font-size: 0.61rem;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .tag-book {
-      background: var(--green);
-      border-color: var(--green);
-      color: #f7f1e3;
-    }
-
-    .tag-chapter {
-      background: var(--gold-tint);
-      border-color: rgba(193, 154, 75, 0.28);
-      color: var(--gold-ink);
-    }
-
-    .tag-hadith {
-      background: transparent;
-      border-color: var(--line);
-      color: var(--ink-faint);
-    }
-
-    .tag-none {
-      display: none;
-    }
-
-    .row-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      position: relative;
-      z-index: 2;
-    }
-
-    .action-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.85rem;
-      height: 1.85rem;
-      flex-shrink: 0;
-      padding: 0;
-      background: transparent;
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      color: var(--ink-faint);
-      cursor: pointer;
-      transition:
-        background 0.16s ease,
-        border-color 0.16s ease,
-        color 0.16s ease,
-        transform 0.16s ease;
-      touch-action: manipulation;
-    }
-
-    .action-btn:hover {
-      background: var(--green);
-      border-color: var(--green);
-      color: var(--gold-soft);
-      transform: translateY(-1px);
-    }
-
-    .action-btn:focus-visible {
-      outline: 2px solid var(--gold-ink);
-      outline-offset: 2px;
-    }
-
-    .yt-btn {
-      text-decoration: none;
-    }
-
-    .yt-btn svg {
-      width: 12px;
-      height: 12px;
-    }
-
-    .share-btn svg {
-      width: 12px;
-      height: 12px;
-    }
-
-    .share-btn.copied {
-      background: var(--green);
-      border-color: var(--green);
-      color: var(--gold-soft);
-    }
-
-    /* ---------- Empty states ---------- */
-    .empty {
-      padding: 3rem 1rem;
-      background: var(--surface);
-      border: 1px dashed var(--line);
-      border-radius: 14px;
-      color: var(--ink-soft);
-      text-align: center;
-    }
-
-    #no-search-results {
-      display: none;
-      margin-top: 1.5rem;
-      padding: 3rem 1rem;
-      background: var(--surface);
-      border: 1px dashed var(--line);
-      border-radius: 14px;
-      color: var(--ink-soft);
-      text-align: center;
-    }
-
-    /* ---------- Responsive ---------- */
-    @media (max-width: 760px) {
-      .page-hero {
-        grid-template-columns: 1fr;
-        align-items: start;
-        gap: 1.4rem;
-      }
-
-      .ledger {
-        width: 100%;
-      }
-
-      .ledger-item {
-        flex: 1;
-        min-width: 0;
-      }
-    }
-
-    @media (max-width: 680px) {
-      .row {
-        grid-template-columns: 1fr auto;
-        grid-template-areas:
-          "time actions"
-          "detail detail";
-        gap: 0.55rem 0.75rem;
-        padding: 0.8rem 0.9rem;
-        align-items: start;
-      }
-
-      .time {
-        grid-area: time;
-        align-self: center;
-        font-size: 0.7rem;
-      }
-
-      .row-actions {
-        grid-area: actions;
-        justify-self: end;
-        align-self: center;
-      }
-
-      .detail {
-        grid-area: detail;
-        width: 100%;
-      }
-
-      .row.is-book {
-        border-inline-start-width: 2px;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .search-panel {
-        padding: 0.7rem;
-      }
-
-      .scope-label {
-        width: 100%;
-      }
-
-      .scopes {
-        gap: 0.25rem;
-      }
-
-      .scope-btn {
-        padding: 0.26rem 0.6rem;
-        font-size: 0.72rem;
-      }
-
-      .episode-head {
-        gap: 0.65rem;
-      }
-
-      .episode-title {
-        font-size: 1.1rem;
-      }
-
-      .episode-count {
-        display: none;
-      }
-
-      .episode-badge {
-        min-width: 2.85rem;
-        padding: 0.35rem 0.45rem;
-      }
-
-      .time {
-        font-size: 0.68rem;
-      }
-
-      .detail-text {
-        font-size: 0.88rem;
-      }
-
-      .row.is-book .detail-text {
-        font-size: 1rem;
-      }
-
-      .ledger-item {
-        padding: 0.7rem 0.5rem;
-      }
-
-      .ledger-value {
-        font-size: 1.4rem;
-      }
-    }
-
-    @media print {
-      .search-panel {
-        display: none;
-      }
-
-      .rows {
-        box-shadow: none;
-        break-inside: avoid;
-      }
-
-      .row:hover {
-        background: transparent;
-      }
-
-      .row-actions {
-        display: none;
-      }
-    }
-  </style>
-
-  <main id='main' class='page'>
+  <main id='main'>
     <header class='page-hero'>
-      <div>
-        <span class='kicker'>الجدول الزمني</span>
-        <h1>خريطةُ الدروس</h1>
-        <p>
-          تسلسل الحلقات والسطور الزمنية، مع الإشارة إلى الكتاب والباب الذي يندرج
-          تحته كل درس، ورابطٍ مباشر إلى موضعه من الفيديو.
-        </p>
-      </div>
+      <div class='container page-hero__inner'>
+        <div class='page-hero__copy'>
+          <span class='kicker kicker--light'>الجدول الزمني</span>
+          <h1>خريطةُ الدروس</h1>
+          <p class='page-hero__lede'>
+            تسلسل الحلقات والسطور الزمنية، مع الإشارة إلى الكتاب والباب الذي
+            يندرج تحته كل درس، ورابطٍ مباشر إلى موضعه من الفيديو.
+          </p>
 
-      <div class='ledger' aria-label='إحصاءات الجدول الزمني'>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalEpisodes)}</span>
-          <span class='ledger-label'>حلقة</span>
+          <div
+            class='coverage'
+            aria-label={`أُفهرس ${stats.indexedEpisodes} درسًا من أصل ${stats.playlistEpisodes} حلقة`}
+          >
+            <div class='coverage__head'>
+              <span>
+                <strong class='number'>
+                  {formatNumber(stats.indexedEpisodes)}
+                </strong>{" "}
+                درسًا مفهرسًا من أصل{" "}
+                <strong class='number'>
+                  {formatNumber(stats.playlistEpisodes)}
+                </strong>{" "}
+                حلقة
+              </span>
+              <a href={PLAYLIST_URL} target='_blank' rel='noopener'>
+                قائمة التشغيل
+                <Icon name='external' size={12} />
+              </a>
+            </div>
+            <div
+              class='coverage__track'
+              role='progressbar'
+              aria-valuemin='0'
+              aria-valuemax={stats.playlistEpisodes}
+              aria-valuenow={stats.indexedEpisodes}
+              aria-label='نسبة الدروس المفهرسة'
+            >
+              <span class='coverage__fill' style={`width:${coverage}%`}></span>
+            </div>
+          </div>
         </div>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalBooks)}</span>
-          <span class='ledger-label'>كتاب</span>
-        </div>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalRows)}</span>
-          <span class='ledger-label'>سطر</span>
+
+        <div class='ledger' aria-label='إحصاءات الجدول الزمني'>
+          <div class='ledger__item'>
+            <span class='ledger__value'>
+              {formatNumber(stats.indexedEpisodes)}
+            </span>
+            <span class='ledger__label'>درس</span>
+          </div>
+          <div class='ledger__item'>
+            <span class='ledger__value'>{formatNumber(stats.entries)}</span>
+            <span class='ledger__label'>سطر</span>
+          </div>
+          <div class='ledger__item'>
+            <span class='ledger__value'>{formatNumber(stats.books)}</span>
+            <span class='ledger__label'>كتاب</span>
+          </div>
         </div>
       </div>
     </header>
 
-    <section class='search-panel' aria-label='بحث في الجدول الزمني'>
-      <div class='search-box'>
-        <svg
-          class='search-icon'
-          viewBox='0 0 24 24'
-          fill='none'
-          stroke='currentColor'
-          stroke-width='1.8'
-          stroke-linecap='round'
-          stroke-linejoin='round'
-          aria-hidden='true'
-        >
-          <circle cx='11' cy='11' r='7'></circle>
-          <line x1='20' y1='20' x2='16.2' y2='16.2'></line>
-        </svg>
+    <div class='timeline-body'>
+      <div class='container container--narrow'>
+        <div class='timeline-toolbar' id='timeline-toolbar'>
+          <div class='timeline-toolbar__inner'>
+            <div class='timeline-toolbar__row'>
+              <div class='search-field timeline-toolbar__search'>
+                <Icon name='search' size={17} class='search-field__icon' />
+                <input
+                  id='timeline-search'
+                  data-search-local
+                  type='search'
+                  placeholder='ابحث في الجدول الزمني…'
+                  autocomplete='off'
+                  aria-label='بحث في الجدول الزمني'
+                  aria-controls='episodes'
+                />
+                <button
+                  type='button'
+                  class='search-field__clear'
+                  id='timeline-clear'
+                  aria-label='مسح البحث'
+                >
+                  <Icon name='close' size={14} />
+                </button>
+              </div>
 
-        <input
-          type='text'
-          id='timeline-search'
-          class='search-input'
-          placeholder='ابحث في الجدول الزمني…'
-          autocomplete='off'
-          aria-label='بحث في الجدول الزمني'
-        />
-
-        <button
-          type='button'
-          id='clear-search-btn'
-          class='clear-search'
-          aria-label='مسح البحث'
-        >
-          <svg
-            width='14'
-            height='14'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            stroke-width='2'
-            stroke-linecap='round'
-            stroke-linejoin='round'
-            aria-hidden='true'
-          >
-            <line x1='18' y1='6' x2='6' y2='18'></line>
-            <line x1='6' y1='6' x2='18' y2='18'></line>
-          </svg>
-        </button>
-      </div>
-
-      <div class='scopes'>
-        <span class='scope-label'>البحث في</span>
-        <button
-          type='button'
-          class='scope-btn is-active'
-          data-scope='all'
-          aria-pressed='true'
-        >
-          الكل
-        </button>
-        <button
-          type='button'
-          class='scope-btn'
-          data-scope='detail'
-          aria-pressed='false'
-        >
-          النص / الدرس
-        </button>
-        <button
-          type='button'
-          class='scope-btn'
-          data-scope='book'
-          aria-pressed='false'
-        >
-          الكتاب
-        </button>
-        <button
-          type='button'
-          class='scope-btn'
-          data-scope='chapter'
-          aria-pressed='false'
-        >
-          الباب
-        </button>
-        <button
-          type='button'
-          class='scope-btn'
-          data-scope='episode'
-          aria-pressed='false'
-        >
-          رقم الحلقة
-        </button>
-      </div>
-
-      <p class='search-status' id='search-status' aria-live='polite'></p>
-    </section>
-
-    {episodesWithUrls.length === 0 ? (
-      <div class='empty'>لا توجد بيانات لعرضها.</div>
-    ) : (
-      <>
-        <div class='episodes'>
-          {episodesWithUrls.map(({ episode, items }) => (
-            <section
-              class='episode'
-              aria-label={`الحلقة ${episode}`}
-              data-episode={episode}
-            >
-              <header class='episode-head'>
-                <span class='episode-badge'>
-                  <span class='episode-label'>الحلقة</span>
-                  <strong>{formatNumber(episode)}</strong>
-                </span>
-
-                <div class='episode-heading'>
-                  <h2 class='episode-title'>
-                    {items.find((item) => item.book)?.book || "—"}
-                  </h2>
-                  <p class='episode-sub'>سطور الحلقة الزمنية</p>
-                </div>
-
-                <span class='episode-count'>
-                  {formatPlural(
-                    items.length,
-                    "سطر واحد",
-                    "سطران",
-                    "أسطر",
-                    "سطرًا"
-                  )}
-                </span>
-              </header>
-
-              <ol class='rows'>
-                {items.map((item) => {
-                  const prefix = prefixLabel[item.prefix] ?? prefixLabel.None
-                  return (
-                    <li
-                      class:list={[
-                        "row",
-                        item.prefix === "Book" && "is-book",
-                        item.prefix === "Chapter" && "is-chapter",
-                      ]}
-                      data-detail={item.detail.toLowerCase()}
-                      data-book={(item.book || "").toLowerCase()}
-                      data-chapter={(item.chapter || "").toLowerCase()}
-                      data-episode={String(episode)}
-                      data-all={`${item.detail} ${item.book || ""} ${item.chapter || ""} ${item.timeString} ${episode}`.toLowerCase()}
-                    >
-                      <span class='time'>{item.timeString}</span>
-
-                      <div class='detail'>
-                        {prefix.label && (
-                          <span class:list={["tag", prefix.cls]}>
-                            {prefix.label}
-                          </span>
-                        )}
-                        <span class='detail-text'>{item.detail}</span>
-                      </div>
-
-                      <div class='row-actions'>
-                        {item.url && (
-                          <>
-                            <button
-                              type='button'
-                              class='action-btn share-btn'
-                              data-url={item.url}
-                              aria-label='نسخ رابط الدرس'
-                              title='نسخ الرابط'
-                            >
-                              <svg
-                                viewBox='0 0 24 24'
-                                fill='none'
-                                stroke='currentColor'
-                                stroke-width='2.2'
-                                stroke-linecap='round'
-                                stroke-linejoin='round'
-                                aria-hidden='true'
-                              >
-                                <path d='M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.15 1.15'></path>
-                                <path d='M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.15-1.15'></path>
-                              </svg>
-                            </button>
-                            <a
-                              class='action-btn yt-btn'
-                              href={item.url}
-                              target='_blank'
-                              rel='noopener'
-                              aria-label='تشغيل على يوتيوب'
-                              title='تشغيل على يوتيوب'
-                            >
-                              <PlayIcon size={12} />
-                            </a>
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
-            </section>
-          ))}
+              <div class='scopes' role='group' aria-label='نطاق البحث'>
+                <span class='scopes__label'>البحث في</span>
+                {scopes.map((item, index) => (
+                  <button
+                    type='button'
+                    class:list={["scope-chip", index === 0 && "is-active"]}
+                    data-scope={item.value}
+                    aria-pressed={index === 0 ? "true" : "false"}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p
+              class='timeline-status'
+              id='timeline-status'
+              aria-live='polite'
+            ></p>
+          </div>
         </div>
 
-        <div id='no-search-results'>لم يتم العثور على نتائج تطابق بحثك.</div>
-      </>
-    )}
+        {episodes.length === 0 ? (
+          <div class='empty-state is-visible'>
+            <p class='empty-state__title'>لا توجد بيانات لعرضها</p>
+            <p>لم تُضف سطور لأي درس بعد.</p>
+          </div>
+        ) : (
+          <>
+            <div class='episodes' id='episodes'>
+              {episodes.map((episode) => (
+                <section
+                  class='episode'
+                  id={`episode-${episode.number}`}
+                  data-episode={String(episode.number)}
+                  aria-labelledby={`episode-title-${episode.number}`}
+                >
+                  <header class='episode__head'>
+                    <span class='episode__badge' aria-hidden='true'>
+                      <span class='episode__badge-label'>الدرس</span>
+                      <strong class='number'>
+                        {formatNumber(episode.number)}
+                      </strong>
+                    </span>
+
+                    <div class='episode__heading'>
+                      <h2
+                        class='episode__title'
+                        id={`episode-title-${episode.number}`}
+                      >
+                        {episode.title}
+                      </h2>
+                      <p class='episode__meta'>
+                        <span>{countEntries(episode.entryCount)}</span>
+                        <span class='dot' aria-hidden='true'></span>
+                        <span>{countHadiths(episode.hadithCount)}</span>
+                        {episode.duration && (
+                          <>
+                            <span class='dot' aria-hidden='true'></span>
+                            <span>
+                              المدة{" "}
+                              <span class='number' dir='ltr'>
+                                {formatTime(episode.duration)}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <div class='episode__actions'>
+                      <a
+                        class='btn btn--outline btn--sm episode__page-link'
+                        href={routes.episode(episode.number)}
+                      >
+                        صفحة الدرس
+                        <Icon name='arrowLeft' size={14} />
+                      </a>
+                      {episode.url && (
+                        <a
+                          class='icon-btn episode__play'
+                          href={episode.url}
+                          target='_blank'
+                          rel='noopener'
+                          aria-label={`تشغيل الدرس ${episode.number} على يوتيوب`}
+                          title='تشغيل الحلقة على يوتيوب'
+                        >
+                          <Icon name='play' size={15} />
+                        </a>
+                      )}
+                    </div>
+                  </header>
+
+                  <TimelineList entries={episode.entries} searchable />
+                </section>
+              ))}
+            </div>
+
+            <div class='empty-state' id='timeline-empty'>
+              <div class='empty-state__icon' aria-hidden='true'>
+                <Icon name='search' size={20} />
+              </div>
+              <p class='empty-state__title'>لم نعثر على نتائج</p>
+              <p>
+                جرّب كلمة أخرى، أو غيّر نطاق البحث، أو امسح البحث لعرض كل السطور.
+              </p>
+              <button
+                type='button'
+                class='btn btn--outline btn--sm'
+                id='timeline-empty-reset'
+              >
+                مسح البحث
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   </main>
+</BaseLayout>
 
-  <script>
-    const searchInput = document.getElementById(
-      "timeline-search"
-    ) as HTMLInputElement
-    const clearBtn = document.getElementById(
-      "clear-search-btn"
-    ) as HTMLButtonElement
-    const scopeBtns = document.querySelectorAll<HTMLButtonElement>(".scope-btn")
-    const episodes = document.querySelectorAll<HTMLElement>(".episode")
-    const noResults = document.getElementById("no-search-results")
-    const searchStatus = document.getElementById("search-status")
-    const shareBtns = document.querySelectorAll<HTMLButtonElement>(".share-btn")
-    const totalRows = document.querySelectorAll(".row").length
+<script>
+  import "@/scripts/timeline"
+</script>
 
-    let currentScope = "all"
+<style>
+  .timeline-body {
+    padding-block: 1.4rem 0;
+  }
 
-    const normalize = (s: string) =>
-      s
-        .trim()
-        .toLowerCase()
-        .replace(/[\u064B-\u065F\u0670]/g, "")
-        .replace(/[إأآا]/g, "ا")
-        .replace(/[ىي]/g, "ي")
-        .replace(/ة/g, "ه")
+  /* ---------- Coverage ---------- */
+  .coverage {
+    max-width: 30rem;
+    margin-top: 1.1rem;
+  }
 
-    function handleSearch() {
-      if (!searchInput) return
-      const query = normalize(searchInput.value)
-      let visibleCount = 0
+  .coverage__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.85rem;
+    font-size: 0.8rem;
+    color: var(--on-dark-soft);
+  }
 
-      episodes.forEach((episodeEl) => {
-        const rows = episodeEl.querySelectorAll<HTMLElement>(".row")
-        let episodeHasVisibleRow = false
+  .coverage__head strong {
+    font-weight: 600;
+    color: var(--accent-300);
+  }
 
-        rows.forEach((rowEl) => {
-          const targetText = normalize(
-            rowEl.getAttribute(`data-${currentScope}`) || ""
-          )
+  .coverage__head a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.9rem;
+    color: var(--accent-300);
+    font-size: 0.77rem;
+    border-bottom: 1px solid rgba(241, 201, 124, 0.35);
+    transition: border-color 0.18s ease;
+  }
 
-          if (query === "" || targetText.includes(query)) {
-            rowEl.classList.remove("is-hidden")
-            episodeHasVisibleRow = true
-            visibleCount++
-          } else {
-            rowEl.classList.add("is-hidden")
-          }
-        })
+  .coverage__head a:hover {
+    border-color: var(--accent-300);
+  }
 
-        if (episodeHasVisibleRow) {
-          episodeEl.classList.remove("is-hidden")
-        } else {
-          episodeEl.classList.add("is-hidden")
-        }
-      })
+  .coverage__track {
+    height: 4px;
+    margin-top: 0.45rem;
+    overflow: hidden;
+    background: rgba(241, 201, 124, 0.18);
+    border-radius: 99px;
+  }
 
-      if (noResults) {
-        noResults.style.display =
-          visibleCount === 0 && query.length > 0 ? "block" : "none"
-      }
+  .coverage__fill {
+    display: block;
+    height: 100%;
+    min-width: 3px;
+    background: linear-gradient(90deg, var(--accent-500), var(--accent-300));
+    border-radius: inherit;
+  }
 
-      if (searchStatus) {
-        if (query.length > 0 && visibleCount > 0) {
-          searchStatus.textContent = `عرض ${visibleCount} من ${totalRows} سطرًا`
-          searchStatus.classList.add("is-visible")
-        } else {
-          searchStatus.textContent = ""
-          searchStatus.classList.remove("is-visible")
-        }
-      }
+  /* ---------- Toolbar ---------- */
+  .timeline-toolbar {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    margin-bottom: 1.6rem;
+  }
+
+  .timeline-toolbar__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.6rem;
+    background: rgba(252, 251, 247, 0.94);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: saturate(150%) blur(10px);
+    -webkit-backdrop-filter: saturate(150%) blur(10px);
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .timeline-toolbar.is-stuck .timeline-toolbar__inner {
+    border-color: var(--accent-400);
+    box-shadow: var(--shadow-md);
+  }
+
+  .timeline-toolbar__row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .timeline-toolbar__search {
+    flex: 1 1 16rem;
+  }
+
+  .timeline-toolbar__search input {
+    min-height: 2.75rem;
+    background: var(--paper);
+  }
+
+  .scopes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .scopes__label {
+    margin-inline-end: 0.2rem;
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+  }
+
+  .scope-chip {
+    min-height: 2rem;
+    padding: 0.22rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    transition:
+      background 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease;
+  }
+
+  .scope-chip:hover {
+    background: var(--accent-tint);
+    color: var(--accent-700);
+  }
+
+  .scope-chip.is-active {
+    background: var(--brand-800);
+    border-color: var(--brand-800);
+    color: #f7f2e7;
+  }
+
+  .scope-chip:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 1px;
+  }
+
+  .timeline-status {
+    padding-inline: 0.25rem;
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+  }
+
+  .timeline-status:empty {
+    display: none;
+  }
+
+  /* ---------- Episodes ---------- */
+  .episodes {
+    display: flex;
+    flex-direction: column;
+    gap: 2.1rem;
+  }
+
+  .episode {
+    scroll-margin-top: calc(var(--header-h) + 9.5rem);
+  }
+
+  .episode.is-hidden {
+    display: none;
+  }
+
+  .episode__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 0.9rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .episode__badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 3.35rem;
+    padding: 0.4rem 0.55rem 0.45rem;
+    background: var(--brand-800);
+    border-radius: 10px;
+    line-height: 1;
+    box-shadow: inset 0 0 0 1px rgba(241, 201, 124, 0.25);
+  }
+
+  .episode__badge-label {
+    margin-bottom: 0.2rem;
+    font-size: 0.62rem;
+    font-weight: 500;
+    color: var(--accent-300);
+  }
+
+  .episode__badge strong {
+    font-family: var(--font-display);
+    font-size: 1.22rem;
+    font-weight: 700;
+    color: #f7f2e7;
+  }
+
+  .episode__heading {
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+
+  .episode__title {
+    font-size: clamp(1.2rem, 2.4vw, 1.38rem);
+    line-height: 1.4;
+    overflow-wrap: break-word;
+  }
+
+  .episode__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.55rem;
+    margin-top: 0.1rem;
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+  }
+
+  .episode__meta .dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-500);
+    opacity: 0.8;
+  }
+
+  .episode__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-inline-start: auto;
+  }
+
+  .episode__page-link {
+    color: var(--brand-800);
+  }
+
+  .episode__play {
+    width: 2.35rem;
+    height: 2.35rem;
+  }
+
+  @media (max-width: 720px) {
+    .scopes {
+      flex-wrap: nowrap;
+      width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      padding-bottom: 0.15rem;
+      scrollbar-width: none;
     }
 
-    searchInput?.addEventListener("input", handleSearch)
+    .scopes::-webkit-scrollbar {
+      display: none;
+    }
 
-    scopeBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        scopeBtns.forEach((other) => {
-          other.classList.remove("is-active")
-          other.setAttribute("aria-pressed", "false")
-        })
-        btn.classList.add("is-active")
-        btn.setAttribute("aria-pressed", "true")
-        currentScope = btn.getAttribute("data-scope") || "all"
-        handleSearch()
-        searchInput?.focus()
-      })
-    })
+    .scopes__label,
+    .scope-chip {
+      flex-shrink: 0;
+    }
 
-    clearBtn?.addEventListener("click", () => {
-      if (searchInput) {
-        searchInput.value = ""
-        handleSearch()
-        searchInput.focus()
-      }
-    })
+    .timeline-toolbar__search {
+      flex-basis: 100%;
+    }
 
-    // Copy deep link to clipboard
-    shareBtns.forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const url = btn.getAttribute("data-url")
-        if (!url) return
+    .episode {
+      scroll-margin-top: calc(var(--header-h) + 11.5rem);
+    }
 
-        try {
-          await navigator.clipboard.writeText(url)
-          btn.classList.add("copied")
-          const originalTitle = btn.getAttribute("title")
-          btn.setAttribute("title", "تم نسخ الرابط!")
+    .episode__badge {
+      min-width: 2.9rem;
+      padding: 0.35rem 0.45rem 0.4rem;
+    }
 
-          setTimeout(() => {
-            btn.classList.remove("copied")
-            if (originalTitle) btn.setAttribute("title", originalTitle)
-          }, 2000)
-        } catch (err) {
-          console.error("Failed to copy URL: ", err)
-        }
-      })
-    })
-  </script>
-</BaseLayout>
+    .episode__badge strong {
+      font-size: 1.08rem;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .episode__actions {
+      width: 100%;
+    }
+
+    .episode__page-link {
+      flex: 1;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .scope-chip {
+      min-height: 2.75rem;
+    }
+
+    .episode__play {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+
+  @media print {
+    .timeline-toolbar {
+      display: none;
+    }
+
+    .episode {
+      break-inside: avoid;
+    }
+  }
+</style>

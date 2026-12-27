@@ -1,0 +1,390 @@
+---
+import Icon from "./Icon.astro"
+import Logo from "./Logo.astro"
+import { routes } from "@/lib/routes"
+
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/"
+
+const navItems = [
+  { href: routes.home, label: "الرئيسية", match: ["/"] },
+  { href: routes.diwan, label: "الفهرس", match: [routes.diwan] },
+  {
+    href: routes.timeline,
+    label: "الجدول الزمني",
+    match: [routes.timeline, "/episodes"],
+  },
+]
+
+const isCurrent = (item: (typeof navItems)[number]) =>
+  item.match.some((prefix) =>
+    prefix === "/" ? currentPath === "/" : currentPath.startsWith(prefix)
+  )
+---
+
+<header class='site-header' id='site-header'>
+  <div class='container site-header__inner'>
+    <a
+      class='brand'
+      href={routes.home}
+      aria-label='ديوان الموطأ — الصفحة الرئيسية'
+    >
+      <Logo size={38} class='brand__mark' />
+      <span class='brand__text'>
+        <span class='brand__title'>دِيوَانُ المُوَطَّأ</span>
+        <span class='brand__sub'>كرسي الإمام مالك</span>
+      </span>
+    </a>
+
+    <nav class='site-nav' id='site-nav' aria-label='التنقل الرئيسي'>
+      {navItems.map((item) => (
+        <a
+          class='nav-link'
+          href={item.href}
+          aria-current={isCurrent(item) ? "page" : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
+    </nav>
+
+    <div class='site-header__actions'>
+      <button
+        type='button'
+        class='search-trigger'
+        data-search-open
+        aria-label='البحث في الموقع'
+        aria-haspopup='dialog'
+      >
+        <Icon name='search' size={17} />
+        <span class='search-trigger__label'>ابحث</span>
+        <kbd class='search-trigger__kbd' data-search-kbd>
+          Ctrl K
+        </kbd>
+      </button>
+
+      <button
+        type='button'
+        class='menu-toggle'
+        id='menu-toggle'
+        aria-expanded='false'
+        aria-controls='site-nav'
+        aria-label='فتح القائمة'
+      >
+        <Icon name='menu' size={20} class='menu-toggle__open' />
+        <Icon name='close' size={20} class='menu-toggle__close' />
+      </button>
+    </div>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background-color: var(--brand-950);
+    background-image: linear-gradient(
+      180deg,
+      rgba(23, 43, 82, 0.6),
+      rgba(7, 15, 33, 0)
+    );
+    border-bottom: 1px solid rgba(241, 201, 124, 0.18);
+    transition:
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--pattern-star);
+    background-size: 128px 128px;
+    opacity: 0.32;
+    pointer-events: none;
+  }
+
+  .site-header.is-stuck {
+    border-bottom-color: rgba(241, 201, 124, 0.3);
+    box-shadow: 0 14px 34px -24px rgba(0, 0, 0, 0.7);
+  }
+
+  .site-header__inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    min-height: var(--header-h);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    flex-shrink: 0;
+    border-radius: 10px;
+  }
+
+  .brand__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    line-height: 1.2;
+  }
+
+  .brand__title {
+    font-family: var(--font-display);
+    font-size: 1.16rem;
+    font-weight: 600;
+    color: #f7f2e7;
+    white-space: nowrap;
+  }
+
+  .brand__sub {
+    font-size: 0.67rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--accent-300);
+    opacity: 0.85;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-inline-start: auto;
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: rgba(246, 241, 230, 0.78);
+    white-space: nowrap;
+    transition:
+      color 0.18s ease,
+      background 0.18s ease;
+  }
+
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.85rem;
+    bottom: 0.28rem;
+    height: 1.5px;
+    border-radius: 2px;
+    background: var(--accent-400);
+    transform: scaleX(0);
+    transition: transform 0.22s ease;
+  }
+
+  .nav-link:hover {
+    color: #fbf8ef;
+    background: rgba(241, 201, 124, 0.09);
+  }
+
+  .nav-link[aria-current="page"] {
+    color: #fbf8ef;
+    font-weight: 600;
+  }
+
+  .nav-link[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+
+  .site-nav :focus-visible,
+  .brand:focus-visible,
+  .search-trigger:focus-visible,
+  .menu-toggle:focus-visible {
+    outline-color: var(--accent-300);
+  }
+
+  .site-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  .search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.55rem 0.4rem 0.75rem;
+    border: 1px solid rgba(241, 201, 124, 0.26);
+    border-radius: 9px;
+    background: rgba(252, 251, 247, 0.05);
+    color: var(--on-dark-soft);
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition:
+      background 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .search-trigger:hover {
+    background: rgba(241, 201, 124, 0.12);
+    border-color: var(--accent-400);
+    color: var(--on-dark);
+  }
+
+  .search-trigger__kbd {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.35rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid rgba(241, 201, 124, 0.24);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    line-height: 1;
+    color: var(--accent-300);
+    direction: ltr;
+  }
+
+  .menu-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid rgba(241, 201, 124, 0.26);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--on-dark);
+  }
+
+  .menu-toggle:hover {
+    background: rgba(241, 201, 124, 0.12);
+    border-color: var(--accent-400);
+  }
+
+  .menu-toggle :global(.menu-toggle__close) {
+    display: none;
+  }
+
+  .menu-toggle[aria-expanded="true"] :global(.menu-toggle__open) {
+    display: none;
+  }
+
+  .menu-toggle[aria-expanded="true"] :global(.menu-toggle__close) {
+    display: block;
+  }
+
+  @media (max-width: 860px) {
+    .site-header__inner {
+      gap: 0.75rem;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+    }
+
+    .site-nav {
+      position: absolute;
+      top: calc(100% + 0.85rem);
+      inset-inline: 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.2rem;
+      margin: 0;
+      padding: 0.55rem;
+      background: var(--paper-raised);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0.2s ease;
+    }
+
+    .site-nav.is-open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .nav-link {
+      min-height: 2.9rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 9px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+    }
+
+    .nav-link:hover {
+      color: var(--brand-800);
+      background: var(--brand-tint);
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--brand-800);
+      background: var(--brand-tint);
+    }
+
+    .nav-link::after {
+      display: none;
+    }
+
+    .site-nav :focus-visible {
+      outline-color: var(--brand-600);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .brand {
+      gap: 0.55rem;
+    }
+
+    .brand :global(.brand__mark) {
+      width: 2.15rem;
+      height: 2.15rem;
+    }
+
+    .brand__title {
+      font-size: 1.02rem;
+    }
+
+    .brand__sub {
+      font-size: 0.6rem;
+    }
+
+    .search-trigger {
+      width: 2.75rem;
+      height: 2.75rem;
+      min-height: 2.75rem;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .search-trigger__label,
+    .search-trigger__kbd {
+      display: none;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .brand__sub {
+      display: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .search-trigger {
+      min-height: 2.75rem;
+    }
+  }
+</style>

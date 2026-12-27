@@ -1,0 +1,558 @@
+---
+import type { GetStaticPaths } from "astro"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Icon from "@/components/Icon.astro"
+import TimelineList from "@/components/TimelineList.astro"
+import {
+  countEntries,
+  countHadiths,
+  formatNumber,
+  formatTime,
+} from "@/lib/format"
+import { routes } from "@/lib/routes"
+import type { SiteEpisode } from "@/lib/schemas"
+import { getSiteData } from "@/lib/site-data"
+
+export const getStaticPaths = (async () => {
+  const { episodes } = await getSiteData()
+  return episodes.map((episode) => ({
+    params: { episode: String(episode.number) },
+    props: { episode },
+  }))
+}) satisfies GetStaticPaths
+
+interface Props {
+  episode: SiteEpisode
+}
+
+const { episode } = Astro.props as Props
+const { books, episodes } = await getSiteData()
+
+const index = episodes.findIndex((item) => item.number === episode.number)
+const prev = index > 0 ? episodes[index - 1] : null
+const next = index < episodes.length - 1 ? episodes[index + 1] : null
+
+const relatedChapters = episode.entries.reduce<
+  {
+    book: (typeof books)[number]
+    chapter: (typeof books)[number]["chapters"][number]
+  }[]
+>((acc, entry) => {
+  if (!entry.book || !entry.chapter) return acc
+
+  const alreadyAdded = acc.some(
+    (item) =>
+      item.book.title === entry.book && item.chapter.title === entry.chapter
+  )
+  if (alreadyAdded) return acc
+
+  const book = books.find((item) => item.title === entry.book)
+  const chapter = book?.chapters.find((item) => item.title === entry.chapter)
+  if (book && chapter) acc.push({ book, chapter })
+
+  return acc
+}, [])
+
+const durationLabel =
+  episode.duration != null ? formatTime(episode.duration) : "—"
+---
+
+<BaseLayout
+  title={`الدرس ${episode.number}: ${episode.title} — ديوان المُوَطَّأ`}
+  description={`سطور الدرس ${episode.number} من دروس شرح موطأ الإمام مالك: ${episode.title}، مع روابط مباشرة إلى موضع الشرح على يوتيوب.`}
+>
+  <main id='main'>
+    <header class='page-hero episode-hero'>
+      <div class='container page-hero__inner'>
+        <div class='page-hero__copy episode-hero__copy'>
+          <nav class='breadcrumb' aria-label='مسار الصفحة'>
+            <a href={routes.timeline}>الجدول الزمني</a>
+            <Icon name='chevronLeft' size={13} />
+            <span aria-current='page'>
+              الدرس {formatNumber(episode.number)}
+            </span>
+          </nav>
+
+          <span class='kicker kicker--light'>
+            الدرس <span class='number'>{formatNumber(episode.number)}</span> من{" "}
+            {formatNumber(episodes.length)}
+          </span>
+          <h1>{episode.title}</h1>
+          <p class='page-hero__lede'>
+            سطور هذا الدرس الزمنية من كتاب {episode.title}، مع رابطٍ مباشر إلى
+            الدقيقة التي يبدأ فيها شرح كل مسألة على يوتيوب.
+          </p>
+
+          {relatedChapters.length > 0 && (
+            <div class='episode-hero__chapters' aria-label='الأبواب المشروحة'>
+              <Icon name='openBook' size={15} />
+              <span>الأبواب:</span>
+              {relatedChapters.map((item) => (
+                <span class='hero-chip'>{item.chapter.title}</span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div class='episode-hero__side'>
+          <div class='ledger' aria-label='إحصاءات الدرس'>
+            <div class='ledger__item'>
+              <span class='ledger__value'>
+                {formatNumber(episode.entryCount)}
+              </span>
+              <span class='ledger__label'>سطر</span>
+            </div>
+            <div class='ledger__item'>
+              <span class='ledger__value'>
+                {formatNumber(episode.hadithCount)}
+              </span>
+              <span class='ledger__label'>حديث</span>
+            </div>
+            <div class='ledger__item'>
+              <span class='ledger__value number' dir='ltr'>
+                {durationLabel}
+              </span>
+              <span class='ledger__label'>المدة</span>
+            </div>
+          </div>
+
+          <div class='episode-hero__actions'>
+            {episode.url && (
+              <a
+                class='btn btn--accent'
+                href={episode.url}
+                target='_blank'
+                rel='noopener'
+              >
+                <Icon name='play' size={15} />
+                تشغيل الحلقة على يوتيوب
+              </a>
+            )}
+            <button
+              type='button'
+              class='btn btn--on-dark copy-btn'
+              data-copy-current
+              data-copy-toast='تم نسخ رابط صفحة الدرس'
+            >
+              <span class='copy-btn__icon'>
+                <Icon name='copy' size={15} class='icon-copy' />
+                <Icon name='check' size={15} class='icon-check' />
+              </span>
+              <span class='copy-btn__label'>نسخ رابط الصفحة</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class='episode-body'>
+      <div class='container container--narrow'>
+        <div class='episode-section-head'>
+          <div>
+            <span class='kicker'>فهرس الدرس</span>
+            <h2>سطورُ الدرس الزمنية</h2>
+          </div>
+          <p class='episode-section-head__count'>
+            {countEntries(episode.entryCount)}
+            <span class='dot' aria-hidden='true'></span>
+            {countHadiths(episode.hadithCount)}
+          </p>
+        </div>
+
+        <TimelineList entries={episode.entries} />
+
+        {relatedChapters.length > 0 && (
+          <section class='episode-context' aria-labelledby='context-title'>
+            <h2 id='context-title'>موضع هذا الدرس من الفهرس</h2>
+            <div class='context-grid'>
+              {relatedChapters.map(({ book, chapter }) => (
+                <a
+                  class='context-card'
+                  href={routes.chapterAnchor(book.number, chapter.number)}
+                >
+                  <span class='context-card__book'>{book.title}</span>
+                  <span class='context-card__chapter'>{chapter.title}</span>
+                  <span class='context-card__link'>
+                    عرض الباب في الفهرس
+                    <Icon name='arrowLeft' size={13} />
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <nav class='lesson-nav' aria-label='التنقل بين الدروس'>
+          {prev ? (
+            <a class='lesson-nav__card' href={routes.episode(prev.number)}>
+              <span class='lesson-nav__label'>
+                <Icon name='arrowRight' size={14} />
+                الدرس السابق
+              </span>
+              <span class='lesson-nav__title'>
+                الدرس {formatNumber(prev.number)} · {prev.title}
+              </span>
+              <span class='lesson-nav__meta'>
+                {countEntries(prev.entryCount)}
+              </span>
+            </a>
+          ) : (
+            <span class='lesson-nav__card lesson-nav__card--empty'>
+              <span class='lesson-nav__label'>البداية</span>
+              <span class='lesson-nav__title'>هذا أول درس مفهرس</span>
+            </span>
+          )}
+          {next ? (
+            <a
+              class='lesson-nav__card lesson-nav__card--next'
+              href={routes.episode(next.number)}
+            >
+              <span class='lesson-nav__label'>
+                الدرس التالي
+                <Icon name='arrowLeft' size={14} />
+              </span>
+              <span class='lesson-nav__title'>
+                الدرس {formatNumber(next.number)} · {next.title}
+              </span>
+              <span class='lesson-nav__meta'>
+                {countEntries(next.entryCount)}
+              </span>
+            </a>
+          ) : (
+            <span class='lesson-nav__card lesson-nav__card--empty'>
+              <span class='lesson-nav__label'>النهاية</span>
+              <span class='lesson-nav__title'>
+                هذا آخر درس مفهرس، والعمل متواصل
+              </span>
+            </span>
+          )}
+        </nav>
+
+        <div class='episode-back'>
+          <a class='btn btn--outline' href={routes.timeline}>
+            <Icon name='list' size={15} />
+            العودة إلى الجدول الزمني
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .episode-hero__copy {
+    flex: 1 1 26rem;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.85rem;
+    font-size: 0.78rem;
+    color: var(--on-dark-soft);
+  }
+
+  .breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    color: var(--accent-300);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.16s ease;
+  }
+
+  .breadcrumb a:hover {
+    border-color: var(--accent-300);
+  }
+
+  .breadcrumb :global(svg) {
+    opacity: 0.65;
+  }
+
+  .episode-hero__chapters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.45rem;
+    margin-top: 0.95rem;
+    font-size: 0.78rem;
+    color: var(--on-dark-soft);
+  }
+
+  .episode-hero__chapters > span:first-of-type {
+    margin-inline-end: 0.15rem;
+  }
+
+  .hero-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border: 1px solid rgba(241, 201, 124, 0.3);
+    border-radius: 5px;
+    background: rgba(252, 251, 247, 0.06);
+    font-size: 0.77rem;
+    line-height: 1.6;
+    color: var(--on-dark);
+  }
+
+  .episode-hero__side {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.8rem;
+    flex: 0 1 24rem;
+  }
+
+  .episode-hero__side .ledger {
+    width: 100%;
+  }
+
+  .episode-hero__side .ledger__item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .episode-hero__side .ledger__value {
+    font-size: 1.55rem;
+  }
+
+  .episode-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .episode-hero__actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .copy-btn :global(.icon-check) {
+    display: none;
+  }
+
+  .copy-btn.is-copied :global(.icon-copy) {
+    display: none;
+  }
+
+  .copy-btn.is-copied :global(.icon-check) {
+    display: block;
+  }
+
+  .copy-btn.is-copied {
+    border-color: var(--accent-300);
+    background: rgba(241, 201, 124, 0.14);
+    color: var(--accent-300);
+  }
+
+  .copy-btn__icon {
+    display: inline-flex;
+  }
+
+  /* ---------- Body ---------- */
+  .episode-body {
+    padding-block: clamp(1.6rem, 4vw, 2.5rem) 0.5rem;
+  }
+
+  .episode-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 1.25rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .episode-section-head h2 {
+    margin-top: 0.25rem;
+    font-size: clamp(1.4rem, 3vw, 1.75rem);
+  }
+
+  .episode-section-head__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+  }
+
+  .episode-section-head__count .dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-500);
+    opacity: 0.8;
+  }
+
+  /* ---------- Context ---------- */
+  .episode-context {
+    margin-top: clamp(2.2rem, 5vw, 3rem);
+  }
+
+  .episode-context h2 {
+    font-size: 1.3rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .context-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .context-card {
+    display: flex;
+    flex: 1 1 16rem;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.9rem 1rem;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .context-card:hover {
+    border-color: var(--accent-400);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-2px);
+  }
+
+  .context-card__book {
+    font-size: 0.74rem;
+    color: var(--accent-700);
+  }
+
+  .context-card__chapter {
+    font-size: 0.93rem;
+    font-weight: 500;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+
+  .context-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--brand-800);
+  }
+
+  .context-card:hover .context-card__link :global(svg) {
+    transform: translateX(-2px);
+  }
+
+  .context-card__link :global(svg) {
+    transition: transform 0.18s ease;
+  }
+
+  /* ---------- Prev / next ---------- */
+  .lesson-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+    margin-top: clamp(2rem, 5vw, 2.8rem);
+  }
+
+  .lesson-nav__card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.95rem 1.1rem;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .lesson-nav__card:hover {
+    border-color: var(--accent-400);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+
+  .lesson-nav__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--accent-700);
+  }
+
+  .lesson-nav__title {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: break-word;
+  }
+
+  .lesson-nav__meta {
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+  }
+
+  .lesson-nav__card--next {
+    align-items: flex-end;
+    text-align: end;
+  }
+
+  .lesson-nav__card--empty {
+    justify-content: center;
+    border-style: dashed;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .lesson-nav__card--empty:hover {
+    border-color: var(--line);
+    box-shadow: none;
+    transform: none;
+  }
+
+  .lesson-nav__card--empty .lesson-nav__title {
+    font-family: var(--font-body);
+    font-size: 0.86rem;
+    font-weight: 400;
+    color: var(--ink-faint);
+  }
+
+  .episode-back {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.25rem;
+  }
+
+  @media (max-width: 760px) {
+    .episode-hero__copy {
+      flex-basis: auto;
+    }
+
+    .episode-hero__side {
+      flex-basis: auto;
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .lesson-nav {
+      grid-template-columns: 1fr;
+    }
+
+    .lesson-nav__card--next {
+      align-items: flex-start;
+      text-align: start;
+    }
+  }
+</style>

@@ -1,0 +1,268 @@
+---
+import Icon from "./Icon.astro"
+import { countEntries, countHadiths, formatNumber } from "@/lib/format"
+import { routes } from "@/lib/routes"
+import type { SiteEpisode } from "@/lib/schemas"
+
+interface Props {
+  episode: SiteEpisode
+}
+
+const { episode } = Astro.props
+
+const previewEntries = (
+  episode.entries.some(
+    (entry) => entry.kind !== "book" && entry.kind !== "chapter"
+  )
+    ? episode.entries.filter(
+        (entry) => entry.kind !== "book" && entry.kind !== "chapter"
+      )
+    : episode.entries
+).slice(0, 3)
+
+const href = routes.episode(episode.number)
+---
+
+<article class='episode-card'>
+  <header class='episode-card__head'>
+    <p class='episode-card__badge'>
+      <span class='episode-card__badge-label'>الدرس</span>
+      <span class='episode-card__badge-number number'>
+        {formatNumber(episode.number)}
+      </span>
+    </p>
+
+    {episode.url && (
+      <a
+        class='icon-btn episode-card__play'
+        href={episode.url}
+        target='_blank'
+        rel='noopener'
+        aria-label={`تشغيل الدرس ${episode.number} على يوتيوب`}
+        title='تشغيل على يوتيوب'
+      >
+        <Icon name='play' size={15} />
+      </a>
+    )}
+  </header>
+
+  <h3 class='episode-card__title'>
+    <a href={href}>{episode.title}</a>
+  </h3>
+
+  <p class='episode-card__meta'>
+    <span>{countEntries(episode.entryCount)}</span>
+    <span class='dot' aria-hidden='true'></span>
+    <span>{countHadiths(episode.hadithCount)}</span>
+  </p>
+
+  {previewEntries.length > 0 && (
+    <ul class='episode-card__preview'>
+      {previewEntries.map((entry) => (
+        <li>
+          <span class='episode-card__time number'>{entry.time}</span>
+          <span class='episode-card__detail'>{entry.detail}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <footer class='episode-card__foot'>
+    <a class='episode-card__link' href={href}>
+      صفحة الدرس
+      <Icon name='arrowLeft' size={15} />
+    </a>
+    <a
+      class='episode-card__timeline-link'
+      href={`${routes.timeline}#episode-${episode.number}`}
+    >
+      في الجدول الزمني
+    </a>
+  </footer>
+</article>
+
+<style>
+  .episode-card {
+    display: flex;
+    flex-direction: column;
+    padding: 1.15rem 1.2rem 1rem;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    transition:
+      border-color 0.22s ease,
+      box-shadow 0.22s ease,
+      transform 0.22s ease;
+  }
+
+  .episode-card:hover {
+    border-color: var(--accent-400);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+
+  .episode-card:focus-within {
+    border-color: var(--accent-400);
+  }
+
+  .episode-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .episode-card__badge {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+  }
+
+  .episode-card__badge-label {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--accent-700);
+  }
+
+  .episode-card__badge-number {
+    font-family: var(--font-display);
+    font-size: 1.65rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--brand-800);
+  }
+
+  .episode-card__play {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .episode-card__title {
+    margin-top: 0.35rem;
+    font-size: 1.28rem;
+    line-height: 1.45;
+  }
+
+  .episode-card__title a {
+    border-radius: 6px;
+    transition: color 0.18s ease;
+  }
+
+  .episode-card__title a:hover {
+    color: var(--brand-600);
+  }
+
+  .episode-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    margin-top: 0.2rem;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+  }
+
+  .episode-card__meta .dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-500);
+    opacity: 0.8;
+  }
+
+  .episode-card__preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-top: 0.85rem;
+    padding: 0.65rem 0.75rem;
+    background: var(--paper);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+  }
+
+  .episode-card__preview li {
+    display: grid;
+    grid-template-columns: 3.35rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+
+  .episode-card__time {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent-700);
+    direction: ltr;
+    text-align: end;
+  }
+
+  .episode-card__detail {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .episode-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.9rem;
+    margin-top: auto;
+    padding-top: 0.9rem;
+  }
+
+  .episode-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--brand-800);
+  }
+
+  .episode-card__link :global(svg) {
+    transition: transform 0.2s ease;
+  }
+
+  .episode-card__link:hover :global(svg) {
+    transform: translateX(-3px);
+  }
+
+  .episode-card__timeline-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+    border-bottom: 1px solid transparent;
+    transition:
+      color 0.18s ease,
+      border-color 0.18s ease;
+  }
+
+  .episode-card__timeline-link:hover {
+    color: var(--brand-700);
+    border-color: var(--accent-400);
+  }
+
+  .episode-card a:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    .episode-card__play {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+</style>

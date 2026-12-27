@@ -1,0 +1,17 @@
+---
+import Icon from "./Icon.astro"
+
+interface Props {
+  light?: boolean
+  class?: string
+}
+
+const { light = false, class: className } = Astro.props
+---
+
+<div
+  class:list={["ornament", light && "ornament--light", className]}
+  aria-hidden='true'
+>
+  <Icon name='star' size={15} strokeWidth={1.4} />
+</div>

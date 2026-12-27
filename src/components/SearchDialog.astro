@@ -1,0 +1,970 @@
+---
+import Icon from "./Icon.astro"
+import { SEARCH_FILTERS } from "@/lib/labels"
+---
+
+<dialog class='search-dialog' id='search-dialog' aria-labelledby='search-title'>
+  <div class='search-panel'>
+    <h2 id='search-title' class='sr-only'>
+      البحث في الموقع
+    </h2>
+
+    <div class='search-panel__head'>
+      <div class='search-field search-panel__field'>
+        <Icon name='search' class='search-field__icon' />
+        <input
+          id='global-search-input'
+          type='search'
+          placeholder='ابحث عن كتاب أو باب أو حديث أو مسألة…'
+          autocomplete='off'
+          spellcheck='false'
+          role='combobox'
+          aria-expanded='false'
+          aria-controls='global-search-results'
+          aria-autocomplete='list'
+          aria-label='بحث في الفهرس'
+        />
+      </div>
+
+      <button
+        type='button'
+        class='search-close'
+        id='global-search-close'
+        aria-label='إغلاق البحث'
+      >
+        <Icon name='close' size={18} />
+      </button>
+    </div>
+
+    <div class='search-filters' role='group' aria-label='تصفية النتائج'>
+      {SEARCH_FILTERS.map((filter) => (
+        <button
+          type='button'
+          class='search-filter'
+          data-search-filter={filter.value}
+          aria-pressed={filter.value === "all" ? "true" : "false"}
+        >
+          {filter.label}
+        </button>
+      ))}
+    </div>
+
+    <p
+      class='search-status'
+      id='global-search-status'
+      aria-live='polite'
+      aria-atomic='true'
+    ></p>
+
+    <div
+      class='search-results'
+      id='global-search-results'
+      role='listbox'
+      aria-label='نتائج البحث'
+    ></div>
+
+    <div class='search-panel__foot' aria-hidden='true'>
+      <span>
+        <kbd class='kbd'>↑</kbd>
+        <kbd class='kbd'>↓</kbd> للتنقل
+      </span>
+      <span>
+        <kbd class='kbd'>Enter</kbd> للفتح
+      </span>
+      <span>
+        <kbd class='kbd'>Esc</kbd> للإغلاق
+      </span>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .search-dialog {
+    position: fixed;
+    inset: 0;
+    margin: 7vh auto auto;
+    width: min(46rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--ink);
+    overflow: visible;
+  }
+
+  .search-dialog[open] {
+    animation: palette-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .search-dialog::backdrop {
+    background: rgba(5, 11, 25, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  :global(html.has-dialog) {
+    overflow: hidden;
+  }
+
+  @keyframes palette-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .search-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(78vh, 46rem);
+    overflow: hidden;
+    background: var(--paper-raised);
+    border: 1px solid rgba(227, 165, 68, 0.55);
+    border-radius: 18px;
+    box-shadow:
+      0 40px 90px -30px rgba(0, 0, 0, 0.65),
+      0 0 0 6px rgba(255, 255, 255, 0.06);
+  }
+
+  .search-panel__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 0.9rem 0.6rem;
+  }
+
+  .search-panel__field input {
+    min-height: 3rem;
+    background: var(--paper);
+    border-color: var(--line);
+    font-size: 1rem;
+  }
+
+  .search-panel__field input:focus {
+    background: #fffefb;
+  }
+
+  .search-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-soft);
+    transition:
+      background 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease;
+  }
+
+  .search-close:hover {
+    background: var(--brand-800);
+    border-color: var(--brand-800);
+    color: var(--accent-300);
+  }
+
+  .search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding: 0.15rem 0.95rem 0.55rem;
+  }
+
+  .search-filter {
+    min-height: 2rem;
+    padding: 0.2rem 0.72rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition:
+      background 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease;
+  }
+
+  .search-filter:hover {
+    background: var(--accent-tint);
+    color: var(--accent-700);
+  }
+
+  .search-filter[aria-pressed="true"] {
+    background: var(--brand-800);
+    border-color: var(--brand-800);
+    color: #f7f2e7;
+  }
+
+  .search-filter:focus-visible,
+  .search-close:focus-visible,
+  .search-result:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 2px;
+  }
+
+  .search-filter:focus-visible {
+    outline-offset: 1px;
+  }
+
+  .search-status {
+    min-height: 1.25rem;
+    padding: 0 1.1rem 0.3rem;
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+  }
+
+  .search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.15rem 0.5rem 0.65rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .search-results :global(.search-section-label) {
+    padding: 0.5rem 0.7rem 0.25rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--accent-700);
+  }
+
+  .search-results :global(.search-result) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.58rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--ink);
+    transition:
+      background 0.14s ease,
+      border-color 0.14s ease;
+  }
+
+  .search-results :global(.search-result:hover),
+  .search-results :global(.search-result[aria-selected="true"]) {
+    background: var(--brand-tint);
+    border-color: rgba(23, 43, 82, 0.22);
+  }
+
+  .search-results :global(.search-result__badge) {
+    min-width: 3.1rem;
+    text-align: center;
+  }
+
+  .search-results :global(.search-result__body) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .search-results :global(.search-result__title) {
+    display: block;
+    font-size: 0.93rem;
+    font-weight: 500;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: break-word;
+  }
+
+  .search-results :global(.search-result__context) {
+    display: block;
+    margin-top: 0.08rem;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--ink-faint);
+  }
+
+  .search-results :global(.search-result__end) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+    color: var(--ink-faint);
+  }
+
+  .search-results :global(.search-result__time) {
+    padding: 0.12rem 0.42rem;
+    border: 1px solid rgba(207, 137, 35, 0.28);
+    border-radius: 5px;
+    background: var(--accent-tint);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent-700);
+    direction: ltr;
+  }
+
+  .search-results :global(.search-result__arrow) {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.65;
+  }
+
+  .search-results :global(.search-empty) {
+    padding: 2.3rem 1.25rem 2.5rem;
+    text-align: center;
+    color: var(--ink-soft);
+  }
+
+  .search-results :global(.search-empty__icon) {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin-inline: auto;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--accent-600);
+  }
+
+  .search-results :global(.search-empty__title) {
+    margin-top: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    color: var(--ink);
+  }
+
+  .search-results :global(.search-empty p) {
+    max-width: 24rem;
+    margin: 0.3rem auto 0;
+    font-size: 0.86rem;
+    line-height: 1.8;
+  }
+
+  .search-results :global(.search-empty .btn) {
+    margin-top: 1rem;
+  }
+
+  .search-panel__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 0.65rem 1.05rem;
+    border-top: 1px solid var(--line-soft);
+    background: var(--paper);
+    font-size: 0.72rem;
+    color: var(--ink-faint);
+  }
+
+  .search-panel__foot span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  @media (max-width: 640px) {
+    .search-dialog {
+      inset: 0;
+      margin: 0;
+      width: 100vw;
+      height: 100dvh;
+      border-radius: 0;
+    }
+
+    .search-panel {
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .search-panel__head {
+      padding-top: max(0.85rem, env(safe-area-inset-top));
+    }
+
+    .search-filters {
+      flex-wrap: nowrap;
+      padding-bottom: 0.65rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+
+    .search-filters::-webkit-scrollbar {
+      display: none;
+    }
+
+    .search-filter {
+      flex-shrink: 0;
+      min-height: 2.35rem;
+    }
+
+    .search-results {
+      flex: 1;
+    }
+
+    .search-panel__foot {
+      display: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .search-filter {
+      min-height: 2.75rem;
+    }
+
+    .search-result {
+      min-height: 3.4rem;
+    }
+  }
+</style>
+
+<script>
+  import { highlightSegments } from "@/lib/highlight"
+  import { SEARCH_TYPE_LABELS } from "@/lib/labels"
+  import { formatCount } from "@/lib/format"
+  import { routes } from "@/lib/routes"
+  import type { SearchItem, SearchItemType } from "@/lib/schemas"
+  import { normalizeArabic } from "@/lib/text"
+
+  type TypeFilter = SearchItemType | "all"
+
+  const RECENT_KEY = "diwan:recent"
+  const MAX_RESULTS = 60
+  const RESULT_FORMS = {
+    one: "نتيجة واحدة",
+    two: "نتيجتان",
+    few: "نتائج",
+    many: "نتيجة",
+  }
+
+  const dialog = document.getElementById(
+    "search-dialog"
+  ) as HTMLDialogElement | null
+  const input = document.getElementById(
+    "global-search-input"
+  ) as HTMLInputElement | null
+  const closeButton = document.getElementById(
+    "global-search-close"
+  ) as HTMLButtonElement | null
+  const resultsEl = document.getElementById("global-search-results")
+  const statusEl = document.getElementById("global-search-status")
+  const filterButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-search-filter]")
+  )
+
+  if (!dialog || !input || !resultsEl) {
+    // Search is an enhancement; never break the page if the dialog is absent.
+  } else {
+    let index: SearchItem[] | null = null
+    let indexPromise: Promise<SearchItem[]> | null = null
+    let indexError = false
+    let typeFilter: TypeFilter = "all"
+    let activeIndex = -1
+    let lastTrigger: HTMLElement | null = null
+
+    const ICON_EXTERNAL =
+      '<svg class="search-result__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'
+    const ICON_ARROW =
+      '<svg class="search-result__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>'
+    const ICON_SEARCH =
+      '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>'
+
+    const getRecents = (): SearchItem[] => {
+      try {
+        const raw = localStorage.getItem(RECENT_KEY)
+        if (!raw) return []
+        const parsed: unknown = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return []
+        return parsed
+          .filter(
+            (item): item is SearchItem =>
+              Boolean(item) &&
+              typeof (item as SearchItem).id === "string" &&
+              typeof (item as SearchItem).href === "string" &&
+              typeof (item as SearchItem).title === "string" &&
+              typeof (item as SearchItem).type === "string"
+          )
+          .slice(0, 5)
+      } catch {
+        return []
+      }
+    }
+
+    const remember = (item: SearchItem) => {
+      try {
+        const next = [
+          item,
+          ...getRecents().filter((recent) => recent.id !== item.id),
+        ].slice(0, 5)
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+      } catch {
+        // Private mode or storage disabled: recents are a nice-to-have.
+      }
+    }
+
+    const loadIndex = (): Promise<SearchItem[]> => {
+      if (index) return Promise.resolve(index)
+      if (indexPromise) return indexPromise
+
+      indexError = false
+      indexPromise = fetch(routes.searchIndex)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          return response.json() as Promise<SearchItem[]>
+        })
+        .then((data) => {
+          index = Array.isArray(data) ? data : []
+          return index
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to load search index:", error)
+          indexError = true
+          indexPromise = null
+          throw error
+        })
+
+      return indexPromise
+    }
+
+    const schedulePrefetch = () => {
+      window.setTimeout(() => {
+        loadIndex().catch(() => undefined)
+      }, 600)
+    }
+
+    const setStatus = (message: string) => {
+      if (statusEl) statusEl.textContent = message
+    }
+
+    const setActive = (nextIndex: number) => {
+      const links = Array.from(
+        resultsEl.querySelectorAll<HTMLAnchorElement>(".search-result")
+      )
+      if (links.length === 0) {
+        activeIndex = -1
+        input.removeAttribute("aria-activedescendant")
+        return
+      }
+
+      activeIndex = (nextIndex + links.length) % links.length
+      links.forEach((link, i) => {
+        const isActive = i === activeIndex
+        link.setAttribute("aria-selected", String(isActive))
+        if (isActive) {
+          input.setAttribute("aria-activedescendant", link.id)
+          link.scrollIntoView({ block: "nearest" })
+        }
+      })
+    }
+
+    const appendHighlighted = (
+      parent: HTMLElement,
+      text: string,
+      rawQuery: string
+    ) => {
+      parent.replaceChildren()
+      highlightSegments(text, rawQuery).forEach((segment) => {
+        if (segment.highlight) {
+          const mark = document.createElement("mark")
+          mark.textContent = segment.text
+          parent.append(mark)
+        } else {
+          parent.append(document.createTextNode(segment.text))
+        }
+      })
+    }
+
+    const makeBadge = (type: SearchItemType) => {
+      const badge = document.createElement("span")
+      badge.className = `tag search-result__badge tag--${type}`
+      badge.textContent = SEARCH_TYPE_LABELS[type]
+      return badge
+    }
+
+    const makeResultLink = (
+      item: SearchItem,
+      position: number,
+      rawQuery: string
+    ) => {
+      const link = document.createElement("a")
+      link.className = "search-result"
+      link.id = `search-option-${position}`
+      link.href = item.href
+      link.setAttribute("role", "option")
+      link.setAttribute("aria-selected", "false")
+      link.dataset.searchId = item.id
+      if (item.external) {
+        link.target = "_blank"
+        link.rel = "noopener"
+      }
+
+      link.append(makeBadge(item.type))
+
+      const body = document.createElement("span")
+      body.className = "search-result__body"
+      const title = document.createElement("span")
+      title.className = "search-result__title"
+      appendHighlighted(title, item.title, rawQuery)
+      const context = document.createElement("span")
+      context.className = "search-result__context"
+      context.textContent = item.context
+      body.append(title, context)
+      link.append(body)
+
+      const end = document.createElement("span")
+      end.className = "search-result__end"
+      if (item.time) {
+        const time = document.createElement("span")
+        time.className = "search-result__time"
+        time.textContent = item.time
+        end.append(time)
+      }
+      const icon = document.createElement("span")
+      icon.innerHTML = item.external ? ICON_EXTERNAL : ICON_ARROW
+      if (icon.firstElementChild) end.append(icon.firstElementChild)
+      link.append(end)
+
+      link.addEventListener("click", () => {
+        remember(item)
+        dialog.close()
+      })
+
+      return link
+    }
+
+    const makeSectionLabel = (text: string) => {
+      const label = document.createElement("div")
+      label.className = "search-section-label"
+      label.textContent = text
+      return label
+    }
+
+    const renderEmpty = (title: string, body: string) => {
+      const empty = document.createElement("div")
+      empty.className = "search-empty"
+      const icon = document.createElement("div")
+      icon.className = "search-empty__icon"
+      icon.innerHTML = ICON_SEARCH
+      const heading = document.createElement("p")
+      heading.className = "search-empty__title"
+      heading.textContent = title
+      const text = document.createElement("p")
+      text.textContent = body
+      empty.append(icon, heading, text)
+      resultsEl.replaceChildren(empty)
+    }
+
+    const rank = (query: string): { items: SearchItem[]; total: number } => {
+      const all = index ?? []
+      const q = normalizeArabic(query)
+      const tokens = q.split(" ").filter(Boolean)
+      const scored: { item: SearchItem; score: number }[] = []
+      const typeBoost: Record<SearchItemType, number> = {
+        book: 6,
+        chapter: 4,
+        hadith: 3,
+        episode: 2,
+        topic: 1,
+      }
+
+      for (const item of all) {
+        if (typeFilter !== "all" && item.type !== typeFilter) continue
+
+        if (!q) {
+          scored.push({ item, score: typeBoost[item.type] })
+          continue
+        }
+
+        if (!tokens.every((token) => item.haystack.includes(token))) continue
+
+        const title = normalizeArabic(item.title)
+        let score: number
+        if (title === q) score = 120
+        else if (title.startsWith(q)) score = 95
+        else if (title.includes(q)) score = 75
+        else if (tokens.every((token) => title.includes(token))) score = 60
+        else if (normalizeArabic(item.context).includes(q)) score = 42
+        else score = 25
+
+        score += Math.max(0, 8 - Math.floor(title.length / 14))
+        score += typeBoost[item.type]
+        scored.push({ item, score })
+      }
+
+      scored.sort((a, b) => b.score - a.score)
+      return {
+        items: scored.slice(0, MAX_RESULTS).map((entry) => entry.item),
+        total: scored.length,
+      }
+    }
+
+    const render = () => {
+      const query = input.value.trim()
+
+      if (indexError) {
+        resultsEl.replaceChildren()
+        setStatus("تعذّر تحميل الفهرس")
+        renderEmpty(
+          "تعذّر تحميل الفهرس",
+          "تحقّق من اتصالك بالإنترنت ثم أعد المحاولة."
+        )
+        const retry = document.createElement("button")
+        retry.type = "button"
+        retry.className = "btn btn--outline btn--sm"
+        retry.textContent = "إعادة المحاولة"
+        retry.addEventListener("click", () => {
+          setStatus("جارٍ تحميل الفهرس…")
+          loadIndex()
+            .then(render)
+            .catch(() => render())
+        })
+        resultsEl.querySelector(".search-empty")?.append(retry)
+        return
+      }
+
+      if (!index) {
+        resultsEl.replaceChildren()
+        setStatus("جارٍ تجهيز الفهرس…")
+        renderEmpty("جارٍ تجهيز الفهرس…", "لحظات قليلة ويظهر البحث.")
+        loadIndex()
+          .then(() => {
+            if (dialog.open) render()
+          })
+          .catch(() => {
+            if (dialog.open) render()
+          })
+        return
+      }
+
+      activeIndex = -1
+      input.removeAttribute("aria-activedescendant")
+      resultsEl.replaceChildren()
+
+      if (!query && typeFilter === "all") {
+        setStatus("")
+        input.setAttribute("aria-expanded", "false")
+
+        const recents = getRecents()
+        if (recents.length > 0) {
+          resultsEl.append(makeSectionLabel("آخر ما فتحت"))
+          recents.forEach((item, i) =>
+            resultsEl.append(makeResultLink(item, i, ""))
+          )
+          return
+        }
+
+        resultsEl.append(makeSectionLabel("ابدأ من هنا"))
+        const quickLinks: SearchItem[] = [
+          {
+            id: "quick-diwan",
+            type: "book",
+            title: "فهرس الكتب والأبواب",
+            context: "تصفّح كتب الموطأ وأبوابها والأحاديث الواردة فيها",
+            haystack: "",
+            href: routes.diwan,
+            external: false,
+          },
+          {
+            id: "quick-timeline",
+            type: "episode",
+            title: "الجدول الزمني للدروس",
+            context: "سطور كل درس مع روابط التشغيل عند الدقيقة المطلوبة",
+            haystack: "",
+            href: routes.timeline,
+            external: false,
+          },
+        ]
+        quickLinks.forEach((item, i) =>
+          resultsEl.append(makeResultLink(item, i, ""))
+        )
+
+        const tip = document.createElement("div")
+        tip.className = "search-empty"
+        const text = document.createElement("p")
+        text.textContent =
+          "جرّب كتابة: الطهارة، الحديث 17، الوضوء، أو رقم الدرس."
+        tip.append(text)
+        resultsEl.append(tip)
+        return
+      }
+
+      const { items, total } = rank(query)
+      input.setAttribute("aria-expanded", String(items.length > 0))
+
+      if (items.length === 0) {
+        setStatus("")
+        renderEmpty(
+          "لا توجد نتائج مطابقة",
+          "جرّب كلمة أقصر أو تحقّق من الإملاء. البحث يتجاهل التشكيل وفروق الهمزات."
+        )
+        return
+      }
+
+      const shown = items.length
+      setStatus(
+        total > shown
+          ? `أول ${shown} من ${formatCount(total, RESULT_FORMS)}`
+          : formatCount(total, RESULT_FORMS)
+      )
+
+      if (!query) {
+        const label =
+          typeFilter === "all"
+            ? "النتائج"
+            : `كل ${SEARCH_TYPE_LABELS[typeFilter]}`
+        resultsEl.append(makeSectionLabel(label))
+      }
+
+      items.forEach((item, i) =>
+        resultsEl.append(makeResultLink(item, i, query))
+      )
+    }
+
+    const openDialog = (trigger: HTMLElement | null) => {
+      lastTrigger = trigger
+      if (dialog.open) return
+      dialog.showModal()
+      document.documentElement.classList.add("has-dialog")
+      window.setTimeout(() => input.focus(), 0)
+      loadIndex()
+        .then(() => {
+          if (dialog.open) render()
+        })
+        .catch(() => {
+          if (dialog.open) render()
+        })
+      render()
+    }
+
+    const closeDialog = () => {
+      if (dialog.open) dialog.close()
+    }
+
+    // Trigger buttons (header, home hero, and any [data-search-open]).
+    document
+      .querySelectorAll<HTMLElement>("[data-search-open]")
+      .forEach((trigger) => {
+        trigger.addEventListener("click", (event) => {
+          event.preventDefault()
+          openDialog(trigger)
+        })
+        trigger.addEventListener("pointerenter", () => {
+          loadIndex().catch(() => undefined)
+        })
+        trigger.addEventListener("focus", () => {
+          loadIndex().catch(() => undefined)
+        })
+      })
+
+    input.addEventListener("input", render)
+    input.addEventListener("keydown", (event) => {
+      const links = Array.from(
+        resultsEl.querySelectorAll<HTMLAnchorElement>(".search-result")
+      )
+
+      if (event.key === "ArrowDown") {
+        event.preventDefault()
+        if (activeIndex === -1) setActive(0)
+        else setActive(activeIndex + 1)
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault()
+        if (activeIndex <= 0) setActive(links.length - 1)
+        else setActive(activeIndex - 1)
+      } else if (event.key === "Enter") {
+        const target = links[activeIndex] ?? links[0] ?? null
+        if (target) {
+          event.preventDefault()
+          target.click()
+        }
+      }
+    })
+
+    closeButton?.addEventListener("click", closeDialog)
+
+    // Escape inside the search field closes the whole palette (a lone
+    // type="search" input would otherwise only clear itself in Chrome).
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        closeDialog()
+      }
+    })
+
+    filterButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const next = (button.dataset.searchFilter ?? "all") as TypeFilter
+        if (next === typeFilter) return
+        typeFilter = next
+        filterButtons.forEach((other) => {
+          other.setAttribute("aria-pressed", String(other === button))
+        })
+        render()
+        input.focus()
+      })
+    })
+
+    // Close when clicking the backdrop (the dialog element itself).
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) closeDialog()
+    })
+
+    dialog.addEventListener("close", () => {
+      document.documentElement.classList.remove("has-dialog")
+      input.value = ""
+      typeFilter = "all"
+      filterButtons.forEach((button) => {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.searchFilter === "all")
+        )
+      })
+      input.setAttribute("aria-expanded", "false")
+      input.removeAttribute("aria-activedescendant")
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true })
+      }
+    })
+
+    // Global shortcuts: Ctrl/⌘+K toggles the palette, "/" opens it when not typing.
+    document.addEventListener("keydown", (event) => {
+      const target = event.target as HTMLElement | null
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable)
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        if (dialog.open) closeDialog()
+        else openDialog(null)
+        return
+      }
+
+      if (
+        event.key === "/" &&
+        !isTyping &&
+        !dialog.open &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !document.querySelector("[data-search-local]")
+      ) {
+        event.preventDefault()
+        openDialog(null)
+      }
+    })
+
+    // Local page filters (diwan / timeline) opt out with data-search-local;
+    // the shortcut is handled there instead.
+    schedulePrefetch()
+  }
+</script>

@@ -1,986 +1,743 @@
 ---
-import BaseLayout from "../components/base-layout.astro"
-import PlayIcon from "../components/PlayIcon.astro"
-import { getDiwanBooks } from "../generators/diwan-books"
-import { getKursiData } from "../generators/kursi"
-import { getTimeline } from "../generators/timeline"
-import { addQueryParams } from "../utils/globals"
-import { formatNumber } from "../utils/format"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Icon from "@/components/Icon.astro"
+import {
+  countChapters,
+  countHadiths,
+  formatNumber,
+  formatRange,
+  formatTime,
+  pad2,
+} from "@/lib/format"
+import { normalizeArabic } from "@/lib/text"
+import { getSiteData } from "@/lib/site-data"
 
-const timeline = await getTimeline()
-const books = await getDiwanBooks(timeline)
-const { kursiObject } = await getKursiData()
-
-const totalBooks = books.length
-const totalChapters = books.reduce((sum, book) => sum + book.chapters.length, 0)
-const totalHadiths = books.reduce((sum, book) => sum + book.hadith_count, 0)
-
-// Precompute URLs on the server
-const booksWithUrls = books.map((book) => {
-  const bookRawUrl = book.start_episode
-    ? (kursiObject[book.start_episode]?.url ?? "")
-    : ""
-  const bookUrl = bookRawUrl
-    ? addQueryParams(bookRawUrl, { t: book.start_second ?? 0 })
-    : ""
-
-  return {
-    ...book,
-    url: bookUrl,
-    chapters: book.chapters.map((chapter) => {
-      const raw = chapter.start_episode
-        ? (kursiObject[chapter.start_episode]?.url ?? "")
-        : ""
-      return {
-        ...chapter,
-        url: raw ? addQueryParams(raw, { t: chapter.start_second ?? 0 }) : "",
-      }
-    }),
-  }
-})
+const { books, stats } = await getSiteData()
 ---
 
 <BaseLayout
-  title='الفهرس — كرسي الإمام مالك'
-  description='فهرس الكتب والأبواب في سلسلة دروس كرسي الإمام مالك'
+  title='فهرس الكتب والأبواب — ديوان المُوَطَّأ'
+  description='فهرس كتب موطأ الإمام مالك وأبوابها وأحاديثها، مرتبًا حسب دروس كرسي الإمام مالك مع روابط مباشرة إلى موضع الشرح.'
 >
-  <style>
-    :global(html) {
-      scroll-padding-top: 10rem;
-    }
-
-    .page {
-      width: 100%;
-      max-width: 1000px;
-      margin-inline: auto;
-      padding: clamp(2.25rem, 5vw, 3.75rem) clamp(1.1rem, 4vw, 2rem) 6rem;
-    }
-
-    /* ---------- Page hero ---------- */
-    .page-hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1.2fr) auto;
-      align-items: end;
-      gap: 2.5rem;
-      margin-bottom: 1.5rem;
-      padding-bottom: 2.25rem;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .page-hero h1 {
-      margin-top: 0.55rem;
-      font-size: clamp(2.2rem, 4.5vw, 3rem);
-      letter-spacing: -0.01em;
-    }
-
-    .page-hero p {
-      max-width: 35rem;
-      margin-top: 0.6rem;
-      font-size: 0.94rem;
-      color: var(--ink-soft);
-    }
-
-    .ledger {
-      display: flex;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .ledger-item {
-      min-width: 5.2rem;
-      padding: 0.8rem 1rem;
-      text-align: center;
-    }
-
-    .ledger-item + .ledger-item {
-      border-inline-start: 1px solid var(--line);
-    }
-
-    .ledger-value {
-      display: block;
-      font-family: var(--font-display);
-      font-size: 1.65rem;
-      font-weight: 700;
-      line-height: 1.1;
-      color: var(--green);
-    }
-
-    .ledger-label {
-      display: block;
-      margin-top: 0.15rem;
-      font-size: 0.66rem;
-      color: var(--ink-faint);
-    }
-
-    /* ---------- Toolbar ---------- */
-    .toolbar {
-      position: sticky;
-      top: var(--header-h);
-      z-index: 20;
-      margin-bottom: 1rem;
-      padding-block: 0.5rem;
-      background: rgba(245, 240, 229, 0.94);
-      border-bottom: 1px solid transparent;
-      backdrop-filter: saturate(160%) blur(10px);
-      -webkit-backdrop-filter: saturate(160%) blur(10px);
-      transition: border-color 0.2s ease;
-    }
-
-    .toolbar.is-stuck {
-      border-bottom-color: var(--line);
-    }
-
-    .toolbar-inner {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      padding: 0.45rem;
-      background: rgba(255, 253, 248, 0.93);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      box-shadow: var(--shadow-sm);
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    .toolbar.is-stuck .toolbar-inner {
-      border-color: var(--gold-soft);
-      box-shadow: var(--shadow-md);
-    }
-
-    .search {
-      position: relative;
-      display: flex;
-      align-items: center;
-      flex: 1;
-      min-width: 0;
-    }
-
-    .search svg {
-      position: absolute;
-      inset-inline-start: 0.9rem;
-      color: var(--ink-faint);
-      pointer-events: none;
-    }
-
-    .search input {
-      width: 100%;
-      padding-block: 0.72rem;
-      padding-inline: 2.5rem 1rem;
-      background: var(--surface-soft);
-      border: 1px solid transparent;
-      border-radius: 9px;
-      font-family: var(--font-body);
-      font-size: 0.88rem;
-      color: var(--ink);
-      outline: none;
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease,
-        box-shadow 0.18s ease;
-    }
-
-    .search input::placeholder {
-      color: var(--ink-faint);
-    }
-
-    .search input:focus {
-      background: var(--surface);
-      border-color: var(--gold-soft);
-      box-shadow: 0 0 0 3px var(--gold-tint);
-    }
-
-    .toolbar-actions {
-      display: flex;
-      gap: 0.4rem;
-      flex-shrink: 0;
-    }
-
-    .tool-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.35rem;
-      padding: 0.64rem 0.8rem;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--ink-soft);
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease,
-        color 0.18s ease;
-    }
-
-    .tool-btn:hover {
-      background: var(--gold-tint);
-      border-color: var(--gold);
-      color: var(--green);
-    }
-
-    .tool-btn:focus-visible {
-      outline: 2px solid var(--gold-ink);
-      outline-offset: 2px;
-    }
-
-    /* ---------- Books ---------- */
-    .books {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .book {
-      overflow: hidden;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      box-shadow: var(--shadow-sm);
-      scroll-margin-top: 10rem;
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    .book[open] {
-      border-color: rgba(193, 154, 75, 0.55);
-      box-shadow: var(--shadow-md);
-    }
-
-    .book.is-hidden,
-    .chapter.is-hidden {
-      display: none;
-    }
-
-    .book summary {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding: 1.15rem 1.4rem;
-      list-style: none;
-      cursor: pointer;
-      user-select: none;
-      transition: background 0.16s ease;
-    }
-
-    .book summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .book summary:hover {
-      background: rgba(193, 154, 75, 0.05);
-    }
-
-    .book summary:focus-visible {
-      outline: 2px solid var(--gold-ink);
-      outline-offset: -4px;
-      border-radius: 16px;
-    }
-
-    .book[open] summary {
-      border-bottom: 1px solid var(--line);
-    }
-
-    .book-num {
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      width: 2.6rem;
-      height: 2.6rem;
-      background: var(--surface-soft);
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      font-family: var(--font-display);
-      font-size: 1.02rem;
-      font-weight: 700;
-      color: var(--green);
-      direction: ltr;
-      transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        color 0.2s ease;
-    }
-
-    .book summary:hover .book-num,
-    .book[open] .book-num {
-      background: var(--green);
-      border-color: var(--green);
-      color: var(--gold-soft);
-    }
-
-    .book-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .book-title {
-      font-size: 1.35rem;
-      line-height: 1.35;
-    }
-
-    .book-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem 0.8rem;
-      margin-top: 0.25rem;
-      font-size: 0.76rem;
-      color: var(--ink-faint);
-    }
-
-    .book-meta span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-
-    .book-meta .num,
-    .chapter-meta .num {
-      direction: ltr;
-      unicode-bidi: isolate;
-    }
-
-    .book-meta .dot,
-    .chapter-meta .dot {
-      width: 3px;
-      height: 3px;
-      border-radius: 50%;
-      background: var(--gold);
-      opacity: 0.8;
-    }
-
-    .book-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-shrink: 0;
-      margin-inline-start: auto;
-    }
-
-    .icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2.15rem;
-      height: 2.15rem;
-      flex-shrink: 0;
-      background: transparent;
-      border: 1px solid var(--line);
-      border-radius: 50%;
-      color: var(--ink-soft);
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease,
-        color 0.18s ease,
-        transform 0.18s ease;
-    }
-
-    .icon-btn:hover {
-      background: var(--green);
-      border-color: var(--green);
-      color: var(--gold-soft);
-      transform: translateY(-1px);
-    }
-
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--gold-ink);
-      outline-offset: 2px;
-    }
-
-    .icon-btn svg {
-      width: 15px;
-      height: 15px;
-    }
-
-    .chevron {
-      flex-shrink: 0;
-      color: var(--ink-faint);
-      transition:
-        transform 0.25s ease,
-        color 0.2s ease;
-    }
-
-    .book[open] .chevron {
-      transform: rotate(180deg);
-      color: var(--gold-ink);
-    }
-
-    /* ---------- Chapters ---------- */
-    .chapters {
-      margin: 0;
-      padding: 0.35rem 1.4rem 0.9rem;
-      list-style: none;
-      animation: slide-down 0.22s ease;
-    }
-
-    @keyframes slide-down {
-      from {
-        opacity: 0;
-        transform: translateY(-4px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .chapter {
-      display: grid;
-      grid-template-columns: 2.2rem minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 0.85rem;
-      padding: 0.78rem 0.45rem;
-      border-bottom: 1px dashed var(--line);
-      border-radius: 8px;
-      transition: background 0.16s ease;
-    }
-
-    .chapter:last-child {
-      border-bottom: 0;
-    }
-
-    .chapter:hover {
-      background: var(--green-tint);
-    }
-
-    .chapter-num {
-      display: inline-block;
-      min-width: 1.9rem;
-      margin-top: 0.25rem;
-      padding: 0.12rem 0.25rem;
-      background: var(--gold-tint);
-      border: 1px solid rgba(193, 154, 75, 0.18);
-      border-radius: 5px;
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      color: var(--gold-ink);
-      text-align: center;
-      direction: ltr;
-      unicode-bidi: isolate;
-    }
-
-    .chapter-info {
-      min-width: 0;
-    }
-
-    .chapter-title {
-      margin: 0 0 0.1rem;
-      font-size: 0.93rem;
-      font-weight: 500;
-      line-height: 1.65;
-      color: var(--ink);
-    }
-
-    .chapter-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 0.8rem;
-      font-size: 0.72rem;
-      color: var(--ink-faint);
-    }
-
-    .chapter-meta span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-
-    .chapter-action {
-      margin-top: 0.1rem;
-    }
-
-    .chapter .icon-btn {
-      width: 1.9rem;
-      height: 1.9rem;
-    }
-
-    .chapter .icon-btn svg {
-      width: 13px;
-      height: 13px;
-    }
-
-    /* ---------- Empty state ---------- */
-    .empty {
-      display: none;
-      padding: 3rem 1rem;
-      background: var(--surface);
-      border: 1px dashed var(--line);
-      border-radius: 16px;
-      color: var(--ink-soft);
-      text-align: center;
-    }
-
-    .empty.is-visible {
-      display: block;
-    }
-
-    /* ---------- Responsive ---------- */
-    @media (max-width: 760px) {
-      .page-hero {
-        grid-template-columns: 1fr;
-        align-items: start;
-        gap: 1.4rem;
-      }
-
-      .ledger {
-        width: 100%;
-      }
-
-      .ledger-item {
-        flex: 1;
-        min-width: 0;
-      }
-    }
-
-    @media (max-width: 640px) {
-      :global(html) {
-        scroll-padding-top: 11.5rem;
-      }
-
-      .page {
-        padding-top: 1.75rem;
-      }
-
-      .toolbar {
-        top: var(--header-h);
-      }
-
-      .toolbar-inner {
-        flex-wrap: wrap;
-      }
-
-      .search {
-        flex-basis: 100%;
-      }
-
-      .toolbar-actions {
-        width: 100%;
-      }
-
-      .tool-btn {
-        flex: 1;
-      }
-
-      .book summary {
-        gap: 0.75rem;
-        padding: 1rem;
-      }
-
-      .book-num {
-        width: 2.25rem;
-        height: 2.25rem;
-        font-size: 0.9rem;
-      }
-
-      .book-title {
-        font-size: 1.12rem;
-      }
-
-      .book-meta {
-        gap: 0.25rem 0.65rem;
-        font-size: 0.71rem;
-      }
-
-      .book-actions {
-        gap: 0.35rem;
-      }
-
-      .book .icon-btn {
-        width: 1.95rem;
-        height: 1.95rem;
-      }
-
-      .chapters {
-        padding: 0.25rem 0.85rem 0.8rem;
-      }
-
-      .chapter {
-        grid-template-columns: 1.9rem minmax(0, 1fr) auto;
-        gap: 0.65rem;
-        padding: 0.72rem 0.35rem;
-      }
-
-      .chapter-title {
-        font-size: 0.88rem;
-      }
-
-      .chapter-meta {
-        font-size: 0.69rem;
-      }
-
-      .book {
-        scroll-margin-top: 11.5rem;
-      }
-    }
-
-    @media (max-width: 420px) {
-      .ledger-item {
-        padding: 0.7rem 0.5rem;
-      }
-
-      .ledger-value {
-        font-size: 1.4rem;
-      }
-
-      .book-meta .dot {
-        display: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .chapters {
-        animation: none;
-      }
-    }
-
-    @media print {
-      .toolbar {
-        display: none;
-      }
-
-      .book {
-        box-shadow: none;
-        break-inside: avoid;
-        border-color: #ddd;
-      }
-
-      .book summary {
-        padding: 0.75rem 1rem;
-      }
-
-      .book:not([open]) .chapters {
-        display: block;
-      }
-    }
-  </style>
-
-  <main id='main' class='page'>
+  <main id='main'>
     <header class='page-hero'>
-      <div>
-        <span class='kicker'>فهرس الدروس</span>
-        <h1>فهرسُ المُوَطَّأ</h1>
-        <p>
-          الكتب والأبواب والأحاديث في سلسلة دروس موطأ الإمام مالك، مرتّبة حسب
-          تسلسل الدروس، مع رابطٍ مباشر إلى موضع الشرح.
-        </p>
-      </div>
+      <div class='container page-hero__inner'>
+        <div class='page-hero__copy'>
+          <span class='kicker kicker--light'>فهرس الكتب والأبواب</span>
+          <h1>فهرسُ المُوَطَّأ</h1>
+          <p class='page-hero__lede'>
+            الكتب والأبواب والأحاديث في سلسلة دروس موطأ الإمام مالك، مرتّبة حسب
+            تسلسل الدروس، مع رابطٍ مباشر إلى موضع الشرح.
+          </p>
+        </div>
 
-      <div class='ledger' aria-label='إحصاءات الفهرس'>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalBooks)}</span>
-          <span class='ledger-label'>كتاب</span>
-        </div>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalChapters)}</span>
-          <span class='ledger-label'>باب</span>
-        </div>
-        <div class='ledger-item'>
-          <span class='ledger-value'>{formatNumber(totalHadiths)}</span>
-          <span class='ledger-label'>حديث</span>
+        <div class='ledger' aria-label='إحصاءات الفهرس'>
+          <div class='ledger__item'>
+            <span class='ledger__value'>{formatNumber(stats.books)}</span>
+            <span class='ledger__label'>كتاب</span>
+          </div>
+          <div class='ledger__item'>
+            <span class='ledger__value'>{formatNumber(stats.chapters)}</span>
+            <span class='ledger__label'>باب</span>
+          </div>
+          <div class='ledger__item'>
+            <span class='ledger__value'>{formatNumber(stats.hadiths)}</span>
+            <span class='ledger__label'>حديث</span>
+          </div>
         </div>
       </div>
     </header>
 
-    <div class='toolbar' id='toolbar'>
-      <div class='toolbar-inner'>
-        <label class='search'>
-          <input
-            id='search'
-            type='search'
-            placeholder='ابحث في الكتب والأبواب…'
-            autocomplete='off'
-            aria-label='بحث'
-          />
-          <svg
-            width='16'
-            height='16'
-            viewBox='0 0 24 24'
-            fill='none'
-            stroke='currentColor'
-            stroke-width='1.8'
-            stroke-linecap='round'
-            stroke-linejoin='round'
-            aria-hidden='true'
-          >
-            <circle cx='11' cy='11' r='7'></circle>
-            <line x1='20' y1='20' x2='16.2' y2='16.2'></line>
-          </svg>
-        </label>
+    <div class='diwan-body'>
+      <div class='container'>
+        <div class='toolbar' id='diwan-toolbar'>
+          <div class='toolbar__row'>
+            <div class='search-field toolbar__search'>
+              <Icon name='search' size={17} class='search-field__icon' />
+              <input
+                id='diwan-search'
+                data-search-local
+                type='search'
+                placeholder='ابحث في الكتب والأبواب…'
+                autocomplete='off'
+                aria-label='بحث في الكتب والأبواب'
+                aria-controls='books'
+              />
+              <button
+                type='button'
+                class='search-field__clear'
+                id='diwan-clear'
+                aria-label='مسح البحث'
+              >
+                <Icon name='close' size={14} />
+              </button>
+            </div>
 
-        <div class='toolbar-actions'>
-          <button class='tool-btn' id='expand-all' type='button'>
-            <svg
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              stroke-width='2'
-              stroke-linecap='round'
-              stroke-linejoin='round'
-              aria-hidden='true'
-            >
-              <polyline points='7 13 12 18 17 13'></polyline>
-              <polyline points='7 6 12 11 17 6'></polyline>
-            </svg>
-            <span>فتح الكل</span>
-          </button>
-          <button class='tool-btn' id='collapse-all' type='button'>
-            <svg
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              stroke-width='2'
-              stroke-linecap='round'
-              stroke-linejoin='round'
-              aria-hidden='true'
-            >
-              <polyline points='7 11 12 6 17 11'></polyline>
-              <polyline points='7 18 12 13 17 18'></polyline>
-            </svg>
-            <span>غلق الكل</span>
-          </button>
+            <div class='toolbar__actions'>
+              <button
+                type='button'
+                class='btn btn--outline btn--sm'
+                id='expand-all'
+              >
+                <Icon name='chevronDown' size={15} />
+                فتح الكل
+              </button>
+              <button
+                type='button'
+                class='btn btn--outline btn--sm'
+                id='collapse-all'
+              >
+                <Icon name='chevronUp' size={15} />
+                غلق الكل
+              </button>
+            </div>
+          </div>
+
+          <div class='toolbar__row toolbar__row--chips'>
+            <div class='book-filter' role='group' aria-label='تصفية حسب الكتاب'>
+              <button
+                type='button'
+                class='chip is-active'
+                data-book-filter='all'
+                aria-pressed='true'
+              >
+                كل الكتب
+              </button>
+              {books.map((book) => (
+                <button
+                  type='button'
+                  class='chip'
+                  data-book-filter={String(book.number)}
+                  aria-pressed='false'
+                >
+                  {book.title}
+                </button>
+              ))}
+            </div>
+            <p class='toolbar__status' id='diwan-status' aria-live='polite'></p>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <section class='books' id='books' aria-label='الكتب'>
-      {booksWithUrls.map((book, index) => (
-        <details
-          class='book'
-          id={`book-${book.book_number}`}
-          data-search={book.title}
-          open={index === 0}
-        >
-          <summary>
-            <span class='book-num'>{formatNumber(book.book_number)}</span>
-
-            <div class='book-info'>
-              <h2 class='book-title'>{book.title}</h2>
-              <div class='book-meta'>
-                <span>
-                  <span class='num'>{formatNumber(book.hadith_count)}</span>{" "}
-                  حديث
+        <section class='books' id='books' aria-label='كتب الفهرس'>
+          {books.map((book, index) => (
+            <details
+              class='book-panel'
+              id={`book-${book.number}`}
+              data-book={String(book.number)}
+              data-title={normalizeArabic(book.title)}
+              open={index === 0}
+            >
+              <summary class='book-panel__summary'>
+                <span class='book-panel__index' aria-hidden='true'>
+                  {pad2(book.number)}
                 </span>
-                <span class='dot' aria-hidden='true' />
-                <span>
-                  <span class='num'>{formatNumber(book.chapters.length)}</span>{" "}
-                  باب
-                </span>
-                {book.start_episode != null && (
-                  <>
-                    <span class='dot' aria-hidden='true' />
+                <span class='book-panel__info'>
+                  <span class='book-panel__eyebrow'>
+                    الكتاب {pad2(book.number)}
+                  </span>
+                  <h2 class='book-panel__title'>{book.title}</h2>
+                  <span class='book-panel__meta'>
+                    <span>{countChapters(book.chapters.length)}</span>
+                    <span class='dot' aria-hidden='true'></span>
+                    <span>{countHadiths(book.hadithCount)}</span>
+                    <span class='dot' aria-hidden='true'></span>
                     <span>
                       الدروس{" "}
-                      <span class='num'>
-                        {formatNumber(book.start_episode)}
+                      <span class='number'>
+                        {formatRange(book.startEpisode, book.endEpisode)}
                       </span>
-                      {book.end_episode != null &&
-                        book.end_episode !== book.start_episode && (
-                          <>
-                            –
-                            <span class='num'>
-                              {formatNumber(book.end_episode)}
-                            </span>
-                          </>
-                        )}
                     </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div class='book-actions'>
-              {book.url && (
-                <a
-                  class='icon-btn'
-                  href={book.url}
-                  target='_blank'
-                  rel='noopener'
-                  aria-label={`تشغيل ${book.title} على يوتيوب`}
-                  title='تشغيل على يوتيوب'
-                >
-                  <PlayIcon size={15} />
-                </a>
-              )}
-
-              <svg
-                class='chevron'
-                width='18'
-                height='18'
-                viewBox='0 0 24 24'
-                fill='none'
-                stroke='currentColor'
-                stroke-width='1.8'
-                stroke-linecap='round'
-                stroke-linejoin='round'
-                aria-hidden='true'
-              >
-                <polyline points='6 9 12 15 18 9' />
-              </svg>
-            </div>
-          </summary>
-
-          <ol class='chapters'>
-            {book.chapters.map((chapter) => (
-              <li
-                class='chapter'
-                data-search={chapter.title}
-                data-book={book.title}
-              >
-                <span class='chapter-num'>
-                  {formatNumber(chapter.chapter_number)}
+                  </span>
                 </span>
+                <span class='book-panel__chevron' aria-hidden='true'>
+                  <Icon name='chevronDown' size={19} />
+                </span>
+              </summary>
 
-                <div class='chapter-info'>
-                  <p class='chapter-title'>{chapter.title}</p>
-                  <div class='chapter-meta'>
-                    <span>
-                      <span class='num'>
-                        {formatNumber(chapter.hadith_count)}
-                      </span>{" "}
-                      حديث
+              <div class='book-panel__body'>
+                <div class='book-panel__start'>
+                  <span class='book-panel__start-text'>
+                    يبدأ الكتاب في الدرس{" "}
+                    <span class='number'>
+                      {formatNumber(book.startEpisode)}
+                    </span>{" "}
+                    عند الدقيقة{" "}
+                    <span class='number' dir='ltr'>
+                      {formatTime(book.startSecond)}
                     </span>
-                    {chapter.start_episode != null && (
-                      <span>
-                        الدرس{" "}
-                        <span class='num'>
-                          {formatNumber(chapter.start_episode)}
-                        </span>
-                        {chapter.end_episode != null &&
-                          chapter.end_episode !== chapter.start_episode && (
-                            <>
-                              –
-                              <span class='num'>
-                                {formatNumber(chapter.end_episode)}
-                              </span>
-                            </>
-                          )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {chapter.url && (
-                  <div class='chapter-action'>
+                  </span>
+                  {book.url && (
                     <a
-                      class='icon-btn'
-                      href={chapter.url}
+                      class='btn btn--outline btn--sm book-panel__start-btn'
+                      href={book.url}
                       target='_blank'
                       rel='noopener'
-                      aria-label={`تشغيل ${chapter.title} على يوتيوب`}
-                      title='تشغيل على يوتيوب'
                     >
-                      <PlayIcon size={13} />
+                      <Icon name='play' size={13} />
+                      تشغيل من بداية الكتاب
                     </a>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-        </details>
-      ))}
+                  )}
+                </div>
 
-      <div class='empty' id='empty'>
-        لا توجد نتائج مطابقة لبحثك.
+                <ol class='chapters'>
+                  {book.chapters.map((chapter) => (
+                    <li
+                      class='chapter'
+                      id={`chapter-${book.number}-${chapter.number}`}
+                      data-chapter
+                      data-title={normalizeArabic(chapter.title)}
+                    >
+                      <span class='chapter__num number' aria-hidden='true'>
+                        {pad2(chapter.number)}
+                      </span>
+                      <div class='chapter__info'>
+                        <p class='chapter__title'>{chapter.title}</p>
+                        <div class='chapter__meta'>
+                          {chapter.hadithCount > 0 && (
+                            <>
+                              <span>{countHadiths(chapter.hadithCount)}</span>
+                              <span class='dot' aria-hidden='true'></span>
+                            </>
+                          )}
+                          <span>
+                            الدروس{" "}
+                            <span class='number'>
+                              {formatRange(
+                                chapter.startEpisode,
+                                chapter.endEpisode
+                              )}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                      {chapter.url && (
+                        <a
+                          class='icon-btn chapter__play'
+                          href={chapter.url}
+                          target='_blank'
+                          rel='noopener'
+                          aria-label={`تشغيل شرح: ${chapter.title}`}
+                          title='تشغيل من بداية الشرح'
+                        >
+                          <Icon name='play' size={14} />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </details>
+          ))}
+
+          <div class='empty-state' id='diwan-empty'>
+            <div class='empty-state__icon' aria-hidden='true'>
+              <Icon name='search' size={20} />
+            </div>
+            <p class='empty-state__title'>لا توجد نتائج مطابقة</p>
+            <p>جرّب كلمة أخرى، أو امسح البحث لعرض كل الكتب والأبواب.</p>
+            <button
+              type='button'
+              class='btn btn--outline btn--sm'
+              id='diwan-empty-reset'
+            >
+              مسح البحث
+            </button>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
-
-  <script>
-    // ---------- Sticky toolbar border on scroll ----------
-    const toolbar = document.getElementById("toolbar")
-    if (toolbar) {
-      const onScroll = () => {
-        toolbar.classList.toggle("is-stuck", window.scrollY > 8)
-      }
-      onScroll()
-      window.addEventListener("scroll", onScroll, { passive: true })
-    }
-
-    // ---------- Search / filter ----------
-    const searchInput = document.getElementById(
-      "search"
-    ) as HTMLInputElement | null
-    const emptyEl = document.getElementById("empty")
-    const bookEls = Array.from(
-      document.querySelectorAll<HTMLDetailsElement>("details.book")
-    )
-
-    const normalize = (s: string) =>
-      s
-        .trim()
-        .toLowerCase()
-        .replace(/[\u064B-\u065F\u0670]/g, "")
-        .replace(/[إأآا]/g, "ا")
-        .replace(/[ىي]/g, "ي")
-        .replace(/ة/g, "ه")
-
-    const applyFilter = (raw: string) => {
-      const q = normalize(raw)
-      let visibleBooks = 0
-
-      for (const book of bookEls) {
-        const bookTitle = normalize(book.dataset.search ?? "")
-        const chapterEls = Array.from(
-          book.querySelectorAll<HTMLLIElement>("li.chapter")
-        )
-
-        const bookMatches = q === "" || bookTitle.includes(q)
-
-        let visibleChapters = 0
-        for (const chapter of chapterEls) {
-          const chapterTitle = normalize(chapter.dataset.search ?? "")
-          const chapterMatches = q === "" || chapterTitle.includes(q)
-          const show = bookMatches || chapterMatches
-          chapter.classList.toggle("is-hidden", !show)
-          if (show) visibleChapters++
-        }
-
-        const showBook = q === "" || bookMatches || visibleChapters > 0
-        book.classList.toggle("is-hidden", !showBook)
-        if (showBook) visibleBooks++
-
-        if (q !== "" && showBook) {
-          book.open = true
-        }
-      }
-
-      emptyEl?.classList.toggle("is-visible", visibleBooks === 0)
-    }
-
-    searchInput?.addEventListener("input", (e) => {
-      applyFilter((e.target as HTMLInputElement).value)
-    })
-
-    // ---------- Expand / collapse all ----------
-    document.getElementById("expand-all")?.addEventListener("click", () => {
-      bookEls.forEach((book) => (book.open = true))
-    })
-
-    document.getElementById("collapse-all")?.addEventListener("click", () => {
-      bookEls.forEach((book) => (book.open = false))
-    })
-
-    // ---------- Deep-link: open book from hash ----------
-    const openFromHash = () => {
-      const id = window.location.hash.slice(1)
-      if (!id) return
-      const el = document.getElementById(id)
-      if (el instanceof HTMLDetailsElement) {
-        el.open = true
-        el.scrollIntoView({ behavior: "smooth", block: "start" })
-      }
-    }
-    openFromHash()
-    window.addEventListener("hashchange", openFromHash)
-  </script>
 </BaseLayout>
+
+<script>
+  import "@/scripts/diwan"
+</script>
+
+<style>
+  .diwan-body {
+    padding-block: 1.4rem 0;
+  }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-bottom: 1.25rem;
+    padding: 0.6rem;
+    background: rgba(252, 251, 247, 0.94);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: saturate(150%) blur(10px);
+    -webkit-backdrop-filter: saturate(150%) blur(10px);
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .toolbar.is-stuck {
+    border-color: var(--accent-400);
+    box-shadow: var(--shadow-md);
+  }
+
+  .toolbar__row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .toolbar__search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .toolbar__search input {
+    min-height: 2.75rem;
+    background: var(--paper);
+  }
+
+  .toolbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  .toolbar__row--chips {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.85rem;
+    padding-inline: 0.15rem;
+  }
+
+  .book-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .chip {
+    min-height: 2rem;
+    padding: 0.22rem 0.72rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    font-family: var(--font-body);
+    font-size: 0.79rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    transition:
+      background 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease;
+  }
+
+  .chip:hover {
+    background: var(--accent-tint);
+    color: var(--accent-700);
+  }
+
+  .chip.is-active {
+    background: var(--brand-800);
+    border-color: var(--brand-800);
+    color: #f7f2e7;
+  }
+
+  .chip:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 1px;
+  }
+
+  .toolbar__status {
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+  }
+
+  .toolbar__status:empty {
+    display: none;
+  }
+
+  /* ---------- Book panels ---------- */
+  .books {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding-bottom: 1rem;
+  }
+
+  .book-panel {
+    overflow: hidden;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    scroll-margin-top: calc(var(--header-h) + 8.5rem);
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .book-panel[open] {
+    border-color: rgba(207, 137, 35, 0.55);
+    box-shadow: var(--shadow-md);
+  }
+
+  .book-panel.is-hidden {
+    display: none;
+  }
+
+  .book-panel__summary {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.1rem 1.3rem;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.16s ease;
+  }
+
+  .book-panel__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .book-panel__summary:hover {
+    background: rgba(207, 137, 35, 0.055);
+  }
+
+  .book-panel__summary:focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: -4px;
+    border-radius: var(--radius-lg);
+  }
+
+  .book-panel[open] .book-panel__summary {
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .book-panel__index {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--accent-400);
+    border-radius: 10px;
+    background: var(--brand-900);
+    color: var(--accent-300);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+    direction: ltr;
+    box-shadow:
+      inset 0 0 0 3px var(--brand-900),
+      inset 0 0 0 4px rgba(241, 201, 124, 0.22);
+  }
+
+  .book-panel__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .book-panel__eyebrow {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--accent-700);
+  }
+
+  .book-panel__title {
+    margin-top: 0.05rem;
+    font-size: clamp(1.3rem, 2.3vw, 1.55rem);
+    line-height: 1.4;
+    color: var(--ink);
+  }
+
+  .book-panel__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    margin-top: 0.2rem;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+
+  .book-panel__meta .dot,
+  .chapter__meta .dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-500);
+    opacity: 0.8;
+  }
+
+  .book-panel__chevron {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--ink-faint);
+    transition:
+      transform 0.24s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      background 0.2s ease;
+  }
+
+  .book-panel[open] .book-panel__chevron {
+    transform: rotate(180deg);
+    border-color: var(--brand-800);
+    background: var(--brand-800);
+    color: var(--accent-300);
+  }
+
+  .book-panel__body {
+    padding: 0.85rem 1.3rem 0.9rem;
+  }
+
+  .book-panel__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.55rem 0.75rem;
+    margin-bottom: 0.4rem;
+    background: var(--paper);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  .book-panel__start-btn {
+    color: var(--brand-800);
+  }
+
+  /* ---------- Chapters ---------- */
+  .chapters {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .chapter {
+    display: grid;
+    grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.85rem;
+    padding: 0.72rem 0.35rem;
+    border-bottom: 1px dashed var(--line);
+    border-radius: 8px;
+    scroll-margin-top: calc(var(--header-h) + 9rem);
+    transition:
+      background 0.16s ease,
+      box-shadow 0.3s ease;
+  }
+
+  .chapter:last-child {
+    border-bottom: 0;
+  }
+
+  .chapter:hover {
+    background: var(--brand-tint);
+  }
+
+  .chapter.is-hidden {
+    display: none;
+  }
+
+  .chapter.is-target,
+  .book-panel.is-target {
+    background: var(--accent-200);
+    box-shadow: inset 0 0 0 1px rgba(207, 137, 35, 0.25);
+  }
+
+  .chapter__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 1.65rem;
+    margin-top: 0.2rem;
+    padding: 0.12rem 0.3rem;
+    border: 1px solid rgba(207, 137, 35, 0.25);
+    border-radius: 5px;
+    background: var(--accent-tint);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1;
+    color: var(--accent-700);
+  }
+
+  .chapter__info {
+    min-width: 0;
+  }
+
+  .chapter__title {
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.7;
+    color: var(--ink);
+    overflow-wrap: break-word;
+  }
+
+  .chapter__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.65rem;
+    margin-top: 0.1rem;
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+  }
+
+  .chapter__play {
+    width: 2.05rem;
+    height: 2.05rem;
+    margin-top: 0.1rem;
+    border-color: var(--line-soft);
+    color: var(--ink-faint);
+  }
+
+  .chapter__play :global(svg) {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+
+  .chapter__play:hover {
+    background: var(--brand-800);
+    border-color: var(--brand-800);
+    color: var(--accent-300);
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 720px) {
+    .toolbar {
+      top: var(--header-h);
+    }
+
+    .toolbar__row:first-child {
+      flex-wrap: wrap;
+    }
+
+    .toolbar__search {
+      flex-basis: 100%;
+    }
+
+    .toolbar__actions {
+      width: 100%;
+    }
+
+    .toolbar__actions .btn {
+      flex: 1;
+    }
+
+    .toolbar__row--chips {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.4rem;
+    }
+
+    .book-filter {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      padding-bottom: 0.15rem;
+      scrollbar-width: none;
+    }
+
+    .book-filter::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex-shrink: 0;
+    }
+
+    .toolbar__status {
+      text-align: start;
+    }
+
+    .book-panel,
+    .chapter {
+      scroll-margin-top: calc(var(--header-h) + 11.8rem);
+    }
+
+    .book-panel__summary {
+      gap: 0.75rem;
+      padding: 0.95rem 1rem;
+    }
+
+    .book-panel__index {
+      width: 2.5rem;
+      height: 2.5rem;
+      font-size: 1.05rem;
+    }
+
+    .book-panel__body {
+      padding: 0.75rem 0.85rem 0.8rem;
+    }
+
+    .chapter {
+      grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+      gap: 0.6rem;
+    }
+
+    .chapter__title {
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .chip {
+      min-height: 2.75rem;
+    }
+
+    .chapter__play {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .book-panel__meta .dot {
+      display: none;
+    }
+  }
+
+  @media print {
+    .toolbar {
+      display: none;
+    }
+
+    .book-panel {
+      box-shadow: none;
+      break-inside: avoid;
+    }
+
+    .book-panel .book-panel__body {
+      display: block !important;
+    }
+
+    .book-panel .chapters {
+      display: block !important;
+    }
+
+    .chapter__play {
+      display: none;
+    }
+  }
+</style>

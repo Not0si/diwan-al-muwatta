@@ -1,14 +1,16 @@
 import { defineCollection } from "astro:content"
-import { file, glob } from "astro/loaders"
-import { EpisodeSchema } from "./schemas/kursi-playlist"
+import { file } from "astro/loaders"
+import { episodeSchema } from "./lib/schemas"
 
+/**
+ * Playlist metadata fetched from YouTube (see scripts/fetch-playlist.sh).
+ * Validated when the content layer loads so a broken fetch fails the build.
+ */
 const kursiPlaylist = defineCollection({
   loader: file("src/data/kursi_playlist/kursi_playlist.json"),
-  schema: EpisodeSchema,
+  schema: episodeSchema,
 })
 
-const lectureNotes = defineCollection({
-  loader: glob({ pattern: "**/*.md", base: "./src/data/lecture-notes" }),
-})
-
-export const collections = { kursiPlaylist, lectureNotes }
+// Lecture notes live as XLSX workbooks under src/data/lecture-notes
+// (one file per lesson) and are parsed and validated in src/lib/notes.ts.
+export const collections = { kursiPlaylist }
