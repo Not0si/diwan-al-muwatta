@@ -8,17 +8,33 @@ interface Props {
   entries: TimelineEntry[]
   /** Adds normalised search attributes consumed by the timeline filter script. */
   searchable?: boolean
+  /** Wires each row to the episode player (data-seek + live highlighting). */
+  seekable?: boolean
 }
 
-const { entries, searchable = false } = Astro.props
+const { entries, searchable = false, seekable = false } = Astro.props
+
+const rows = entries.map((entry, index) => ({
+  entry,
+  end: entries[index + 1]?.totalSeconds ?? entry.totalSeconds + 3600,
+}))
 ---
 
 <ol class='timeline-list'>
-  {entries.map((entry) => (
+  {rows.map(({ entry, end }) => (
     <li
-      class:list={["entry-row", `entry-row--${entry.kind}`]}
+      class:list={[
+        "entry-row",
+        `entry-row--${entry.kind}`,
+        { "entry-row--seekable": seekable },
+      ]}
       id={entry.id}
       data-kind={entry.kind}
+      data-entry-row={seekable ? "true" : undefined}
+      data-start={seekable ? entry.totalSeconds : undefined}
+      data-end={seekable ? end : undefined}
+      data-entry-title={seekable ? entry.detail : undefined}
+      data-time={seekable ? entry.time : undefined}
       data-detail={searchable ? normalizeArabic(entry.detail) : undefined}
       data-book={searchable ? normalizeArabic(entry.book) : undefined}
       data-chapter={searchable ? normalizeArabic(entry.chapter) : undefined}
@@ -38,9 +54,24 @@ const { entries, searchable = false } = Astro.props
           : undefined
       }
     >
-      <span class='entry-row__time' dir='ltr'>
-        {entry.time}
-      </span>
+      {seekable && entry.url ? (
+        <a
+          class='entry-row__time entry-row__time--seek'
+          href={entry.url}
+          target='_blank'
+          rel='noopener'
+          data-seek={entry.totalSeconds}
+          aria-label={`تشغيل «${entry.detail}» من ${entry.time} في المشغّل`}
+          title='التشغيل من هذا الموضع'
+          dir='ltr'
+        >
+          {entry.time}
+        </a>
+      ) : (
+        <span class='entry-row__time' dir='ltr'>
+          {entry.time}
+        </span>
+      )}
 
       <span class='entry-row__tag'>
         <span class:list={["tag", `tag--${entry.kind}`]}>
@@ -71,8 +102,13 @@ const { entries, searchable = false } = Astro.props
               href={entry.url}
               target='_blank'
               rel='noopener'
-              aria-label={`تشغيل على يوتيوب: ${entry.detail}`}
-              title='تشغيل على يوتيوب'
+              data-seek={seekable ? entry.totalSeconds : undefined}
+              aria-label={
+                seekable
+                  ? `تشغيل «${entry.detail}» من ${entry.time} في المشغّل`
+                  : `تشغيل على يوتيوب: ${entry.detail}`
+              }
+              title={seekable ? "التشغيل من هذا الموضع" : "تشغيل على يوتيوب"}
             >
               <Icon name='play' size={14} />
             </a>
@@ -122,6 +158,17 @@ const { entries, searchable = false } = Astro.props
     background: var(--accent-200);
   }
 
+  .entry-row.is-playing {
+    background: var(--brand-tint);
+    box-shadow: inset 3px 0 0 var(--brand-700);
+  }
+
+  .entry-row.is-playing .entry-row__time {
+    border-color: var(--brand-700);
+    background: var(--brand-800);
+    color: var(--accent-300);
+  }
+
   .entry-row__time {
     grid-area: time;
     justify-self: start;
@@ -135,6 +182,25 @@ const { entries, searchable = false } = Astro.props
     color: var(--accent-700);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  .entry-row__time--seek {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.9rem;
+    padding-inline: 0.55rem;
+    cursor: pointer;
+    transition:
+      background-color 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease;
+  }
+
+  .entry-row__time--seek:hover,
+  .entry-row__time--seek:focus-visible {
+    border-color: var(--brand-800);
+    background: var(--brand-800);
+    color: var(--accent-300);
   }
 
   .entry-row__tag {

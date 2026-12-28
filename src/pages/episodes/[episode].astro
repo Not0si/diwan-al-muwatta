@@ -12,6 +12,7 @@ import {
 import { routes } from "@/lib/routes"
 import type { SiteEpisode } from "@/lib/schemas"
 import { getSiteData } from "@/lib/site-data"
+import { getYouTubeId } from "@/lib/youtube"
 
 export const getStaticPaths = (async () => {
   const { episodes } = await getSiteData()
@@ -55,6 +56,8 @@ const relatedChapters = episode.entries.reduce<
 
 const durationLabel =
   episode.duration != null ? formatTime(episode.duration) : "—"
+
+const videoId = getYouTubeId(episode.url)
 ---
 
 <BaseLayout
@@ -118,14 +121,20 @@ const durationLabel =
 
           <div class='episode-hero__actions'>
             {episode.url && (
+              <button type='button' class='btn btn--accent' data-player-jump>
+                <Icon name='play' size={15} />
+                شغّل الدرس هنا
+              </button>
+            )}
+            {episode.url && (
               <a
-                class='btn btn--accent'
+                class='btn btn--on-dark'
                 href={episode.url}
                 target='_blank'
                 rel='noopener'
               >
-                <Icon name='play' size={15} />
-                تشغيل الحلقة على يوتيوب
+                يوتيوب
+                <Icon name='external' size={14} />
               </a>
             )}
             <button
@@ -145,6 +154,67 @@ const durationLabel =
       </div>
     </header>
 
+    {episode.url && videoId && (
+      <section class='episode-player-wrap' aria-label='مشغّل الدرس'>
+        <div class='container container--narrow'>
+          <div
+            class='ep-player'
+            id='player'
+            data-player
+            data-youtube-id={videoId}
+            data-watch-url={episode.url}
+            data-player-title={`الدرس ${episode.number}: ${episode.title}`}
+          >
+            <div class='ep-player__frame' data-player-frame>
+              <button
+                type='button'
+                class='ep-player__facade'
+                data-player-play
+                aria-label={`تشغيل الدرس ${episode.number}: ${episode.title}`}
+              >
+                {episode.thumbnail && (
+                  <img
+                    class='ep-player__poster'
+                    src={episode.thumbnail}
+                    alt=''
+                    width='1280'
+                    height='720'
+                    loading='eager'
+                    decoding='async'
+                  />
+                )}
+                <span class='ep-player__shade' aria-hidden='true'></span>
+                <span class='ep-player__badge'>
+                  <Icon name='play' size={13} />
+                  الدرس{" "}
+                  <span class='number'>{formatNumber(episode.number)}</span>
+                  <span class='ep-player__badge-sep' aria-hidden='true'></span>
+                  <span class='number'>{durationLabel}</span>
+                </span>
+                <span class='ep-player__play'>
+                  <span class='ep-player__play-icon' aria-hidden='true'>
+                    <Icon name='play' size={24} />
+                  </span>
+                  <span class='ep-player__play-text'>
+                    <strong>شغّل الدرس هنا</strong>
+                    <small>يُحمَّل المشغّل من يوتيوب عند الطلب فقط</small>
+                  </span>
+                </span>
+                <span class='ep-player__note'>
+                  youtube-nocookie · بلا تتبّع إعلاني
+                </span>
+              </button>
+            </div>
+          </div>
+          <p class='episode-player-hint'>
+            <Icon name='info' size={15} />
+            اضغط على وقت أي سطرٍ في الفهرس أدناه لتنتقل إلى موضعه من الدرس مباشرةً
+            في المشغّل، ويتزامن السطر الجاري مع التشغيل.
+          </p>
+        </div>
+      </section>
+    )}
+
     <div class='episode-body'>
       <div class='container container--narrow'>
         <div class='episode-section-head'>
@@ -159,7 +229,18 @@ const durationLabel =
           </p>
         </div>
 
-        <TimelineList entries={episode.entries} />
+        <p class='ep-now' data-now-reading hidden aria-live='polite'>
+          <span class='ep-now__eq' aria-hidden='true'>
+            <i></i>
+            <i></i>
+            <i></i>
+          </span>
+          <span class='ep-now__label'>يُشغَّل الآن</span>
+          <span class='ep-now__title' data-now-title></span>
+          <span class='ep-now__time number' data-now-time></span>
+        </p>
+
+        <TimelineList entries={episode.entries} seekable />
 
         {relatedChapters.length > 0 && (
           <section class='episode-context' aria-labelledby='context-title'>
@@ -239,7 +320,340 @@ const durationLabel =
   </main>
 </BaseLayout>
 
+<script>
+  import "@/scripts/episode"
+</script>
+
 <style>
+  /* ---------- Player ---------- */
+  .episode-player-wrap {
+    padding-top: clamp(1.4rem, 3.5vw, 2.2rem);
+  }
+
+  .ep-player {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--brand-950);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    scroll-margin-top: calc(var(--header-h) + 1.5rem);
+  }
+
+  .ep-player__frame {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: var(--brand-950);
+  }
+
+  .ep-player__frame :global(iframe) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .ep-player__host {
+    position: absolute;
+    inset: 0;
+  }
+
+  .ep-player__loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    color: var(--on-dark-soft);
+    font-size: 0.9rem;
+    background: var(--brand-950);
+  }
+
+  .ep-player__blocked {
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .ep-player__blocked strong {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent-200);
+  }
+
+  .ep-player__blocked a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    padding: 0.45rem 1rem;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(180deg, var(--accent-400), var(--accent-500));
+    color: var(--brand-950);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .ep-player__spinner {
+    width: 2.1rem;
+    height: 2.1rem;
+    border: 2px solid rgba(241, 201, 124, 0.2);
+    border-top-color: var(--accent-300);
+    border-radius: 50%;
+    animation: ep-spin 0.8s linear infinite;
+  }
+
+  @keyframes ep-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .ep-player__facade {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: var(--brand-900);
+    color: var(--on-dark);
+    overflow: hidden;
+    text-align: start;
+  }
+
+  .ep-player__facade:focus-visible {
+    outline: 3px solid var(--accent-300);
+    outline-offset: -6px;
+  }
+
+  .ep-player__poster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ep-player__facade:hover .ep-player__poster {
+    transform: scale(1.03);
+  }
+
+  .ep-player__shade {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        60% 70% at 50% 50%,
+        rgba(14, 26, 51, 0.2),
+        rgba(14, 26, 51, 0.72)
+      ),
+      linear-gradient(
+        180deg,
+        rgba(14, 26, 51, 0.5),
+        rgba(14, 26, 51, 0.12) 35%,
+        rgba(14, 26, 51, 0.6)
+      );
+  }
+
+  .ep-player__badge {
+    position: absolute;
+    top: clamp(0.7rem, 2vw, 1.1rem);
+    inset-inline-start: clamp(0.7rem, 2vw, 1.1rem);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.28rem 0.75rem;
+    border: 1px solid rgba(246, 241, 230, 0.22);
+    border-radius: var(--radius-pill);
+    background: rgba(7, 15, 33, 0.6);
+    font-size: 0.76rem;
+    font-weight: 500;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .ep-player__badge :global(svg) {
+    color: var(--accent-300);
+  }
+
+  .ep-player__badge-sep {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--on-dark-faint);
+  }
+
+  .ep-player__play {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 50%;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.65rem 1.35rem 0.65rem 0.75rem;
+    border: 1px solid rgba(241, 201, 124, 0.55);
+    border-radius: var(--radius-pill);
+    background: rgba(7, 15, 33, 0.68);
+    box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transform: translate(50%, -50%);
+    transition:
+      transform 0.22s ease,
+      background-color 0.22s ease,
+      border-color 0.22s ease;
+  }
+
+  .ep-player__facade:hover .ep-player__play {
+    transform: translate(50%, -50%) scale(1.04);
+    border-color: var(--accent-300);
+    background: rgba(14, 26, 51, 0.86);
+  }
+
+  .ep-player__play-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #e3a544, #cf8923);
+    color: var(--brand-950);
+    box-shadow: 0 10px 26px -10px rgba(207, 137, 35, 0.8);
+  }
+
+  .ep-player__play-icon :global(svg) {
+    margin-inline-start: -2px;
+  }
+
+  .ep-player__play-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.5;
+  }
+
+  .ep-player__play-text strong {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent-200);
+    white-space: nowrap;
+  }
+
+  .ep-player__play-text small {
+    font-size: 0.72rem;
+    color: var(--on-dark-soft);
+    white-space: nowrap;
+  }
+
+  .ep-player__note {
+    position: absolute;
+    bottom: clamp(0.7rem, 2vw, 1.1rem);
+    inset-inline-start: clamp(0.7rem, 2vw, 1.1rem);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--on-dark-faint);
+  }
+
+  .episode-player-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.8;
+    color: var(--ink-faint);
+  }
+
+  .episode-player-hint :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.28rem;
+    color: var(--accent-600);
+  }
+
+  /* ---------- Live "now playing" entry bar ---------- */
+  .ep-now {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid rgba(23, 43, 82, 0.2);
+    border-radius: var(--radius-md);
+    background: var(--brand-tint);
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .ep-now__eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .ep-now__eq i {
+    width: 3px;
+    border-radius: 1px;
+    background: var(--brand-700);
+    animation: ep-eq 0.9s ease-in-out infinite alternate;
+  }
+
+  .ep-now__eq i:nth-child(1) {
+    height: 55%;
+    animation-delay: -0.2s;
+  }
+
+  .ep-now__eq i:nth-child(2) {
+    height: 100%;
+  }
+
+  .ep-now__eq i:nth-child(3) {
+    height: 40%;
+    animation-delay: -0.45s;
+  }
+
+  @keyframes ep-eq {
+    from {
+      transform: scaleY(0.4);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+
+  .ep-now__label {
+    flex-shrink: 0;
+    color: var(--brand-800);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .ep-now__title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ep-now__time {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    padding: 0.1rem 0.45rem;
+    border-radius: 5px;
+    background: var(--brand-800);
+    color: var(--accent-300);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
   .episode-hero__copy {
     flex: 1 1 26rem;
   }
@@ -553,6 +967,27 @@ const durationLabel =
     .lesson-nav__card--next {
       align-items: flex-start;
       text-align: start;
+    }
+
+    .ep-player__play {
+      flex-direction: column;
+      gap: 0.45rem;
+      padding: 0.85rem 1.1rem;
+      border-radius: var(--radius-lg);
+      text-align: center;
+    }
+
+    .ep-player__play-text small {
+      white-space: normal;
+    }
+
+    .ep-player__note {
+      display: none;
+    }
+
+    .ep-player__play-icon {
+      width: 2.6rem;
+      height: 2.6rem;
     }
   }
 </style>
